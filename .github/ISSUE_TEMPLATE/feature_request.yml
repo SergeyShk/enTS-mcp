@@ -1,0 +1,22 @@
+name: Feature request
+description: A new tool, parameter, resource or prompt
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve
+      description: What the agent should compute or learn about a text and why the current tools are not enough
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How it could look - a tool, parameter, resource or prompt, and an example response
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution
+      options:
+        - label: I am willing to submit a pull request

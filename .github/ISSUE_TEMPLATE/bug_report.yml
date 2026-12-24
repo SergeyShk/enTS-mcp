@@ -1,0 +1,41 @@
+name: Bug report
+description: Wrong tool response, exception or server crash
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happens
+      description: What you expected and what you got
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: The tool, its arguments (with the text that triggers the bug) and the server response or the full traceback
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versions of enTS-mcp and enTS
+      description: "`ents-mcp --version` (or `uvx ents-mcp --version`)"
+      placeholder: "ents-mcp X.Y.Z, ents X.Y.Z"
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP client
+      description: Name and version of the client the server is connected to
+      placeholder: "Claude Desktop, Claude Code, Cursor"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Python and OS
+      placeholder: "Python 3.12, macOS 15"
+    validations:
+      required: true
