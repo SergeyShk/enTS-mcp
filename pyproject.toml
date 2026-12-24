@@ -1,6 +1,6 @@
 [project]
 name = "ents-mcp"
-version = "0.1.0.dev1"
+version = "0.1.0.dev2"
 description = "MCP server for enTS: statistics of English texts as tools for LLM agents"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -39,7 +39,17 @@ classifiers = [
     "Typing :: Typed",
     "Natural Language :: English",
 ]
-dependencies = []
+dependencies = [
+    # caio 1.0 (aiofile via fastmcp) has no wheels for Windows ARM64 and glibc < 2.34
+    "caio<1",
+    "enmorph>=0.1.1,<0.2",
+    "fastmcp>=4,<5",
+    "platformdirs>=4",
+    "pyents>=0.3,<0.4",
+]
+
+[project.scripts]
+ents-mcp = "ents_mcp.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/SergeyShk/enTS-mcp"

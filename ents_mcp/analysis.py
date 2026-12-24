@@ -1,0 +1,140 @@
+import math
+from dataclasses import dataclass
+from functools import cached_property
+from typing import TYPE_CHECKING, Any, Literal
+
+if TYPE_CHECKING:
+    from ents import BasicStats
+
+NormsGenre = Literal["fiction", "informational"]
+GroupResult = tuple[dict[str, Any], list[str]]
+
+SIGNIFICANT_DIGITS = 4
+# The groups readability and unadapted_readability do not count numbers as words, the others do
+NO_WORDS_WARNING = "The group {group} is not computed: the text has no words, and numbers are not counted as words"
+UNDEFINED_PREFIX = "Undefined on this text: "
+
+
+@dataclass(frozen=True)
+class Options:
+    """
+    Settings of the statistic groups
+
+    Attributes:
+        distributions (bool): Add the distributions to the group basic
+        reader_grade (int | None): Grade of the reader for the norms of the school stages;
+            None - the consensus grade of the text
+        norms_genre (str): Genre of the norms of the school stages of enTS
+    """
+
+    distributions: bool = False
+    reader_grade: int | None = None
+    norms_genre: NormsGenre = "fiction"
+
+
+class Analysis:
+    """
+    Text with the settings and the enTS objects shared by the statistic groups
+
+    Description:
+        The basic statistics of the group basic are computed on first access
+
+    Arguments:
+        text (str): Text in English
+        options (Options): Settings of the groups; None - the defaults
+
+    Attributes:
+        text (str): Text in English
+        options (Options): Settings of the groups
+    """
+
+    def __init__(self, text: str, options: Options | None = None) -> None:
+        self.text = text
+        self.options = Options() if options is None else options
+
+    @cached_property
+    def basic(self) -> "BasicStats":
+        """Basic statistics of the text with the normalized shares"""
+        from ents import BasicStats
+
+        return BasicStats(self.text, normalize=True)
+
+
+def clean(value: Any) -> Any:
+    """
+    Value of a statistic ready for JSON
+
+    Description:
+        A float is rounded to four significant digits; nan and infinity, which
+        JSON does not have, become None. Other values do not change
+
+    Arguments:
+        value (Any): Value of an enTS statistic
+
+    Returns:
+        Any: Value for the tool response
+
+    Example:
+        >>> clean(0.0061549), clean(1771.13), clean(float("nan")), clean(7)
+        (0.006155, 1771.0, None, 7)
+    """
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            return None
+        return float(f"{value:.{SIGNIFICANT_DIGITS}g}")
+    return value
+
+
+def stat(
+    value: Any,
+    description: str,
+    share: float | None = None,
+    interpretation: str | None = None,
+    details: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """
+    Statistic in the tool response
+
+    Arguments:
+        value (Any): Value of the statistic
+        description (str): What the statistic computes
+        share (float): Share of all words or characters; None - no share
+        interpretation (str): Reading of the value by a scale; None - no scale
+        details (dict[str, Any]): Other keys of the statistic, before the description
+
+    Returns:
+        dict[str, Any]: Value, share, interpretation, other keys and description
+
+    Example:
+        >>> stat(0.85714, "Share", interpretation="high")
+        {'value': 0.8571, 'interpretation': 'high', 'description': 'Share'}
+    """
+    item: dict[str, Any] = {"value": clean(value)}
+    if share is not None:
+        item["share"] = clean(share)
+    if interpretation is not None:
+        item["interpretation"] = interpretation
+    item |= details or {}
+    item["description"] = description
+    return item
+
+
+def undefined_warnings(stats: dict[str, dict[str, Any]], reason: str) -> list[str]:
+    """
+    Warning about the statistics undefined on the text
+
+    Arguments:
+        stats (dict[str, dict[str, Any]]): Statistics of a group
+        reason (str): Why the values are undefined
+
+    Returns:
+        list[str]: Warning with the list of statistics with the value None, or an empty list
+
+    Example:
+        >>> undefined_warnings({"hdd": {"value": None}, "ttr": {"value": 1.0}}, "the text is short")
+        ['Undefined on this text: hdd - the text is short']
+    """
+    names = [name for name, item in stats.items() if item["value"] is None]
+    if not names:
+        return []
+    return [f"{UNDEFINED_PREFIX}{', '.join(names)} - {reason}"]
