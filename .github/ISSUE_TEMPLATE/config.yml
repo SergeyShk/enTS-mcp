@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://sergeyshk.github.io/enTS-mcp/
+    about: The server tools, their parameters and connecting to MCP clients
+  - name: enTS statistics
+    url: https://github.com/SergeyShk/enTS/issues/new/choose
+    about: Wrong statistic values and new metrics go to the library repository, the server computes them with it
