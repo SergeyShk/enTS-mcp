@@ -6,7 +6,12 @@ from ents.readability_stats import level_features
 
 from ents_mcp.analysis import NO_WORDS_WARNING, Analysis, NormsGenre, Options, clean
 from ents_mcp.groups.basic import basic_group
-from ents_mcp.groups.readability import NORMS_GENRES, READABILITY_STATS, readability_group
+from ents_mcp.groups.readability import (
+    CONSENSUS_BIAS,
+    NORMS_GENRES,
+    READABILITY_STATS,
+    readability_group,
+)
 
 PROVERB = "There are three kinds of lies: lies, damned lies, and statistics"
 COLLEGE = (
@@ -86,7 +91,7 @@ def test_readability_warnings(seeds):
     words, sentences = readability_group(Analysis(PROVERB, Options(reader_grade=4)))[1]
     assert words.startswith("Words in the text without numbers: 11, fewer than 100. The norms")
     assert sentences.startswith("Sentences in the text: 1, fewer than 30. The readability")
-    assert readability_group(Analysis(seeds))[1] == []
+    assert readability_group(Analysis(seeds, Options(reader_grade=4)))[1] == []
 
 
 def test_level_norms(seeds):
@@ -101,9 +106,10 @@ def test_level_norms(seeds):
     assert levels["level_words_per_sent"] == {
         "value": 7.824,
         "interpretation": "below the norm of the stage",
-        "description": "Words per sentence against the norm of the stage of the reader "
-        "(elementary school, grades 1-5 (6-11 years), fiction): the quartiles of its texts are "
-        "8.5-15.0",
+        "stage": "elementary school, grades 1-5 (6-11 years)",
+        "norm": [8.5, 15.0],
+        "description": "Words per sentence against norm, the quartiles of the texts of the "
+        "school stage in stage, of the genre norms_genre",
     }
     assert levels["level_mtld"]["interpretation"] == "within the norm of the stage"
     assert warnings == []
@@ -111,25 +117,28 @@ def test_level_norms(seeds):
 
 def test_level_norms_consensus_grade(seeds):
     """Without the grade of the reader the stage is that of the consensus grade, which is not read by it"""
-    stats, _ = readability_group(Analysis(seeds))
+    stats, (warning,) = readability_group(Analysis(seeds))
     levels = norms(stats)
     assert list(levels) == [
         f"level_{name}" for name in LEVEL_NORMS_DESC if name != "consensus_grade"
     ]
-    assert (
-        "of the consensus grade of the text (elementary school"
-        in levels["level_mtld"]["description"]
+    assert levels["level_mtld"]["stage"] == "elementary school, grades 1-5 (6-11 years)"
+    assert warning == (
+        "The stage of the norms, elementary school, grades 1-5 (6-11 years), is that of the "
+        "consensus grade, which for the genre fiction runs above the grade of the readers in "
+        "primary school and below it in high school: the stage of the readers may be another "
+        "one. Set reader_grade, the grade the text is for"
     )
 
 
 def test_level_norms_genre(seeds):
     options = Options(norms_genre="informational")
     stats, (warning,) = readability_group(Analysis(seeds, options))
-    assert "8.8-14.2" in stats["level_words_per_sent"]["description"]
-    assert warning.startswith("The consensus grade of an informational text runs above")
+    assert stats["level_words_per_sent"]["norm"] == [8.8, 14.2]
+    assert "for the genre informational runs above the grade of the readers:" in warning
     options = Options(norms_genre="informational", reader_grade=7)
     stats, warnings = readability_group(Analysis(seeds, options))
-    assert "16.9-19.8" in stats["level_words_per_sent"]["description"]
+    assert stats["level_words_per_sent"]["norm"] == [16.9, 19.8]
     assert warnings == []
 
 
@@ -141,10 +150,11 @@ def test_level_norms_missing(seeds):
         "enTS has no norms of the stage middle school, grades 6-8 (11-14 years) for the genre "
         "fiction (stories): the features level_* are not computed"
     )
-    stats, (sentences,) = readability_group(Analysis(COLLEGE))
+    stats, (missing, stage, _) = readability_group(Analysis(COLLEGE))
     assert stats["consensus_grade"]["value"] > 12.5
     assert norms(stats) == {}
-    assert sentences.startswith("Sentences in the text")
+    assert missing.startswith("enTS has no norms of the stage graduate school")
+    assert "Set reader_grade" in stage
 
 
 def test_level_norms_undefined():
@@ -155,4 +165,6 @@ def test_level_norms_undefined():
 
 
 def test_norms_genres():
-    assert set(NORMS_GENRES) == set(LEVEL_NORMS) == set(get_args(NormsGenre))
+    assert (
+        set(NORMS_GENRES) == set(CONSENSUS_BIAS) == set(LEVEL_NORMS) == set(get_args(NormsGenre))
+    )

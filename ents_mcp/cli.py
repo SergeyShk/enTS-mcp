@@ -31,8 +31,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="ents-mcp",
         description="MCP server for enTS: statistics of English texts as tools for LLM "
-        "agents. Without a command it runs the server, over stdio by default; the settings "
-        "are given by the environment variables ENTS_MCP_*",
+        "agents. Runs the server, over stdio by default; the settings are given by the "
+        "environment variables ENTS_MCP_*",
     )
     parser.add_argument(
         "--version",

@@ -121,7 +121,7 @@ def restrict_files() -> None:
     Description:
         Called before running over HTTP: the calls come from the network, not
         from the user of the machine, and without the restriction a client could
-        read any file the server can (kwic returns the text as it is)
+        read any file the server can
     """
     global _files_restricted
     _files_restricted = True

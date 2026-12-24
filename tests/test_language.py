@@ -26,12 +26,23 @@ def test_language_warnings(text, start):
     [
         "Every cloud has a silver lining. The dog eats meat — and the cat, milk.",
         "I don't think he'll come, and she isn't sure they've left.",
+        "It isn't cold and it doesn't rain.",
+        "He didn’t know what she wasn’t telling him, and it doesn’t matter.",
         "Mary and John live in London with Peter and Lucy Smith.",
         "El gato duerme",
         "Ελλάδα Greece",
         "Tired Nature's sweet restorer, balmy Sleep! He, like the world, his ready visit pays",
     ],
-    ids=["english", "contractions", "names", "few-words", "half-latin", "verse"],
+    ids=[
+        "english",
+        "contractions",
+        "negations",
+        "curly-apostrophe",
+        "names",
+        "few-words",
+        "half-latin",
+        "verse",
+    ],
 )
 def test_no_language_warnings(text):
     assert language_warnings(text) == []

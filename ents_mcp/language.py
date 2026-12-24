@@ -11,7 +11,8 @@ MIN_KNOWN_SHARE = 0.75
 MIN_WORDS = 5
 # Short words are alike in many languages: a, de, le, no and the letters of l' and d'
 MIN_LETTERS = 3
-WORD = re.compile(rf"[^\W\d_]{{{MIN_LETTERS},}}")
+# A negative contraction is one word: the stump of didn't is not in the dictionary
+WORD = re.compile(rf"[^\W\d_]+n['’]t\b|[^\W\d_]{{{MIN_LETTERS},}}")
 NO_LETTERS = (
     "The text has no letters: enTS computes the statistics over words, and for a text of "
     "numbers and signs their values make no sense"

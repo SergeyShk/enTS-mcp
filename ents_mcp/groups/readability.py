@@ -5,11 +5,13 @@ from ..analysis import NO_WORDS_WARNING, Analysis, GroupResult, stat
 MIN_SENTS = 30
 # The norms of the stages are taken from texts of 100 words and more
 MIN_NORM_WORDS = 100
-# enTS rounds a grade to a stage arithmetically: 12.5 is college, and only the school has norms
-SCHOOL_END = 12.5
 NORMS_GENRES = {
     "fiction": "stories",
     "informational": "essays, speeches, documents and popular science",
+}
+CONSENSUS_BIAS = {
+    "fiction": "above the grade of the readers in primary school and below it in high school",
+    "informational": "above the grade of the readers",
 }
 
 READABILITY_STATS = {
@@ -125,9 +127,9 @@ def level_norms_stats(analysis: Analysis, consensus_grade: float, *, n_words: in
         the share of the words of three or more syllables, MTLD and, with the
         grade of the reader, the consensus grade - against the quartiles of the
         texts of the genre norms_genre at the stage of the reader, without the
-        grade of the reader at the stage of the consensus grade. A school stage
-        without norms gives a warning and no features, a grade above the school -
-        no features
+        grade of the reader at the stage of the consensus grade, with a warning
+        that it may be another one. A stage without norms gives a warning and no
+        features
 
     Arguments:
         analysis (Analysis): Text and settings
@@ -136,13 +138,15 @@ def level_norms_stats(analysis: Analysis, consensus_grade: float, *, n_words: in
 
     Returns:
         tuple[dict[str, Any], list[str]]: level_ with the name of the enTS feature - its
-            value, interpretation and description; warnings
+            value, interpretation, stage, norm (the quartiles) and description; warnings
 
     Example:
         >>> analysis = Analysis("The cat sat on the mat.")
         >>> stats, _ = level_norms_stats(analysis, 0.0, n_words=6)
         >>> stats["level_words_per_sent"]["interpretation"]
         'below the norm of the stage'
+        >>> stats["level_words_per_sent"]["norm"]
+        [8.5, 15.0]
     """
     from ents.constants import LEVEL_NORMS_DESC
     from ents.readability_stats import (
@@ -157,14 +161,20 @@ def level_norms_stats(analysis: Analysis, consensus_grade: float, *, n_words: in
     grade = consensus_grade if options.reader_grade is None else options.reader_grade
     stage = grade_to_age(grade)
     norms = level_norms(grade, genre=genre)
+    warnings = []
     if norms is None:
-        if grade >= SCHOOL_END:
-            return {}, []
-        return {}, [
+        warnings.append(
             f"enTS has no norms of the stage {stage} for the genre {genre} "
             f"({NORMS_GENRES[genre]}): the features level_* are not computed"
-        ]
-    whose = "the consensus grade of the text" if options.reader_grade is None else "the reader"
+        )
+    if options.reader_grade is None:
+        warnings.append(
+            f"The stage of the norms, {stage}, is that of the consensus grade, which for the "
+            f"genre {genre} runs {CONSENSUS_BIAS[genre]}: the stage of the readers may be "
+            "another one. Set reader_grade, the grade the text is for"
+        )
+    if norms is None:
+        return {}, warnings
     stats = {}
     for name, value in level_features(analysis.text).items():
         # Without the grade of the reader the stage comes from the consensus grade itself
@@ -173,23 +183,17 @@ def level_norms_stats(analysis: Analysis, consensus_grade: float, *, n_words: in
         low, high = norms[name]
         stats[f"level_{name}"] = stat(
             value,
-            f"{LEVEL_NORMS_DESC[name]} against the norm of the stage of {whose} ({stage}, "
-            f"{genre}): the quartiles of its texts are {low}-{high}",
+            f"{LEVEL_NORMS_DESC[name]} against norm, the quartiles of the texts of the school "
+            "stage in stage, of the genre norms_genre",
             interpretation=describe_level_norm(name, value, grade, genre=genre)
             if math.isfinite(value)
             else None,
+            details={"stage": stage, "norm": [low, high]},
         )
-    warnings = []
     if n_words < MIN_NORM_WORDS:
         warnings.append(
             f"Words in the text without numbers: {n_words}, fewer than {MIN_NORM_WORDS}. The "
             f"norms of the stages are taken from texts of {MIN_NORM_WORDS} words and more: the "
             "features level_*, MTLD above all, are not comparable with them"
-        )
-    if genre == "informational" and options.reader_grade is None:
-        warnings.append(
-            "The consensus grade of an informational text runs above the grade of its readers, "
-            "so the norms may be those of a stage higher than the one of the text: set "
-            "reader_grade, the grade the text is for"
         )
     return stats, warnings
