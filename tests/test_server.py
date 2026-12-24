@@ -1,0 +1,150 @@
+import os
+import socket
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+
+import anyio
+import pytest
+from fastmcp import Client
+from fastmcp.client.transports import StdioTransport
+
+import ents_mcp
+from ents_mcp.server import INSTRUCTIONS, mcp
+from ents_mcp.tools import analyze_text
+
+TEXT = "The dog eats meat. The girl plays in the park."
+
+pytestmark = pytest.mark.anyio
+
+
+async def test_server_info():
+    async with Client(mcp) as client:
+        assert client.server_info.name == "enTS-mcp"
+        assert client.server_info.version == ents_mcp.__version__
+        assert client.instructions == INSTRUCTIONS
+
+
+async def test_tools():
+    async with Client(mcp) as client:
+        tools = {tool.name: tool for tool in await client.list_tools()}
+    assert {name: tool.title for name, tool in tools.items()} == {
+        "analyze_text": "Analysis of an English text",
+    }
+    for tool in tools.values():
+        assert tool.annotations.read_only_hint
+        assert tool.annotations.idempotent_hint
+        assert not tool.annotations.open_world_hint
+    tool = tools["analyze_text"]
+    assert "required" not in tool.input_schema
+    assert tool.description.startswith("Measure an English text")
+    groups = tool.input_schema["properties"]["groups"]
+    assert groups["items"]["enum"] == [
+        "basic",
+        "readability",
+        "diversity",
+        "unadapted_readability",
+    ]
+    assert groups["default"] == ["basic", "readability"]
+    genre = tool.input_schema["properties"]["norms_genre"]
+    assert genre["enum"] == ["fiction", "informational"]
+    assert genre["default"] == "fiction"
+
+
+async def test_call():
+    async with Client(mcp) as client:
+        result = await client.call_tool("analyze_text", {"text": TEXT, "distributions": True})
+    assert result.structured_content == analyze_text(TEXT, distributions=True)
+
+
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        ({"text": ""}, "Text is not given: pass a text or a path to a file"),
+        ({}, "Text is not given: pass a text or a path to a file"),
+        ({"text": "..."}, "The data source has no words"),
+        ({"text": TEXT, "groups": []}, "at least 1 item"),
+        (
+            {"text": TEXT, "groups": ["unknown"]},
+            "Input should be 'basic', 'readability', 'diversity' or 'unadapted_readability'",
+        ),
+    ],
+)
+async def test_call_errors(arguments, message):
+    async with Client(mcp) as client:
+        result = await client.call_tool("analyze_text", arguments, raise_on_error=False)
+    assert result.is_error
+    assert message in result.content[0].text
+
+
+def test_lazy_ents():
+    """The server starts and lists its tools without importing enTS"""
+    code = (
+        "import asyncio, sys\n"
+        "from fastmcp import Client\n"
+        "from ents_mcp.server import mcp\n"
+        "async def main():\n"
+        "    async with Client(mcp) as client:\n"
+        "        await client.list_tools()\n"
+        "asyncio.run(main())\n"
+        "print(sorted(name for name in ('ents', 'anyts', 'enmorph', 'ensyntax', 'matplotlib') "
+        "if name in sys.modules))\n"
+    )
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert run.stdout.strip() == "[]"
+
+
+async def test_stdio():
+    """A client of the old protocol, like most clients, starts the server by its command"""
+    transport = StdioTransport(sys.executable, ["-m", "ents_mcp"])
+    async with Client(transport, mode="legacy") as client:
+        assert client.initialize_result.server_info.name == "enTS-mcp"
+        result = await client.call_tool("analyze_text", {"text": TEXT})
+    assert result.structured_content["basic"]["n_words"]["value"] == 10
+
+
+async def test_http(tmp_path):
+    """Over HTTP the same tools and text limit, no files without ENTS_MCP_FILES_DIR, a foreign Host is rejected"""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    environ = {k: v for k, v in os.environ.items() if k != "ENTS_MCP_FILES_DIR"}
+    command = [sys.executable, "-m", "ents_mcp", "--transport", "http", "--port", str(port)]
+    server = subprocess.Popen(
+        command, env=environ | {"ENTS_MCP_MAX_TEXT_LENGTH": "100"}, stderr=subprocess.DEVNULL
+    )
+    path = tmp_path / "text.txt"
+    path.write_text(TEXT, encoding="utf-8")
+    client = Client(f"http://127.0.0.1:{port}/mcp")
+    try:
+        for _ in range(200):
+            try:
+                async with client:
+                    break
+            except Exception:
+                await anyio.sleep(0.1)
+        async with client:
+            assert len(await client.list_tools()) == 1
+            result = await client.call_tool("analyze_text", {"text": TEXT})
+            assert result.structured_content["basic"]["n_words"]["value"] == 10
+            long = await client.call_tool(
+                "analyze_text", {"text": "a " * 100}, raise_on_error=False
+            )
+            assert "longer than the server limit" in long.content[0].text
+            denied = await client.call_tool(
+                "analyze_text", {"path": str(path)}, raise_on_error=False
+            )
+            assert "the server runs over HTTP" in denied.content[0].text
+        # A page of a foreign site that DNS rebinding gave the address 127.0.0.1 is refused
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{port}/mcp",
+            data=b'{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}',
+            headers={"Host": "attacker.example", "Origin": "http://attacker.example"},
+        )
+        with pytest.raises(urllib.error.HTTPError) as info:
+            urllib.request.urlopen(request, timeout=10)
+        assert info.value.code == 421
+    finally:
+        server.terminate()
+        server.wait(10)
