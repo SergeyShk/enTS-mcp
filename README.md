@@ -9,10 +9,13 @@
 </p>
 
 <p align="center">
-  <a href="https://sergeyshk.github.io/enTS-mcp/">Documentation</a>
+  <a href="https://sergeyshk.github.io/enTS-mcp/">Documentation</a> ·
+  <a href="https://pypi.org/project/ents-mcp/">PyPI</a>
 </p>
 
 <p align="center">
+  <a href="https://pypi.org/project/ents-mcp/"><img src="https://img.shields.io/pypi/v/ents-mcp?logo=pypi&logoColor=FFE873" alt="Version"></a>
+  <a href="https://pypi.org/project/ents-mcp/"><img src="https://img.shields.io/pypi/pyversions/ents-mcp.svg?logo=python&logoColor=FFE873" alt="Supported Python versions"></a>
   <a href="https://github.com/SergeyShk/enTS-mcp/actions/workflows/ci.yml"><img src="https://github.com/SergeyShk/enTS-mcp/actions/workflows/ci.yml/badge.svg" alt="Build"></a>
   <a href="https://github.com/SergeyShk/enTS-mcp/blob/master/LICENSE.txt"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License"></a>
 </p>
@@ -32,8 +35,6 @@
 * **[Resources and prompts](https://sergeyshk.github.io/enTS-mcp/resources/)** - the readability scales, the norms of plain English, ready reviews: readability, officialese, a poem, a comparison of two texts
 
 ## Installation
-
-> The server is in development: these commands will work with the first release, 0.1.0.
 
 The server runs with `uvx` from [uv](https://docs.astral.sh/uv/getting-started/installation/), which downloads the package and Python itself. Connecting to Claude Code:
 

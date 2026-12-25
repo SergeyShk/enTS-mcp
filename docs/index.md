@@ -4,10 +4,6 @@
 
 **enTS-mcp** is an [MCP](https://modelcontextprotocol.io) server for [enTS](https://sergeyshk.github.io/enTS/), a library of statistics of English texts. It gives an LLM agent tools to measure a text instead of judging it by eye: readability, lexical diversity, morphology, syntax, meter and rhyme, comparison of corpora - each value with a description, a reading by a scale or a norm where there is one, and a warning when it is unstable or meaningless for the text.
 
-!!! note
-
-    The server is in development: the commands of these pages will work with the first release, 0.1.0.
-
 ## Features
 
 <div class="grid cards" markdown>
