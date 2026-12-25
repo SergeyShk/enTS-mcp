@@ -53,6 +53,24 @@ def test_phon_sounds(text, name, value):
 def test_phon_undefined(text, reasons):
     """The undefined metrics come with their reason: one word, no junctions, no sounds"""
     stats, warnings = phon_group(Analysis(text))
+    warnings = [warning for warning in warnings if warning.startswith("Undefined")]
     assert [warning.split(" - ", 1)[1] for warning in warnings] == reasons
     undefined = {name for name, item in stats.items() if item["value"] is None}
     assert undefined == {name for name in stats if any(name in item for item in warnings)}
+
+
+@pytest.mark.parametrize(("n_words", "expected"), [(99, 1), (100, 0)])
+def test_phon_short_text(n_words, expected):
+    """The indices of alliteration and assonance are not read on a text shorter than 100 words"""
+    text = " ".join(["the cat sat on a mat"] * 17)
+    _, warnings = phon_group(Analysis(" ".join(text.split()[:n_words])))
+    assert len(warnings) == expected
+    assert all(warning.names == ("alliteration", "assonance") for warning in warnings)
+
+
+def test_phon_short_text_undefined():
+    """An index without a value gets its reason only"""
+    assert [warning.names for warning in phon_group(Analysis("Sun, moon."))[1]] == [
+        ("p_junction_hiatus", "p_junction_clusters"),
+        ("alliteration", "assonance"),
+    ]

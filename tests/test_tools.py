@@ -117,7 +117,7 @@ def test_per_text(literature):
         (
             {"path": PROSE, "names": ("readability.level_mtld",), "reader_grade": 7},
             r"^No text has the statistic readability.level_mtld; .*, reading_time; enTS has no norms "
-            r"of the stage middle school, .* are not computed \(texts: 4\)$",
+            r"of the stage middle school, .* are not computed \(texts: 4\); norms_genre is not set",
         ),
         (
             {"path": PROSE, "names": ("readability.level_consensus_grade",)},

@@ -1,6 +1,13 @@
 from collections import Counter
 
-from ..analysis import Analysis, GroupResult, StatsWarning, reason_warnings, stat
+from ..analysis import (
+    Analysis,
+    GroupResult,
+    StatsWarning,
+    reason_warnings,
+    sentence_warnings,
+    stat,
+)
 
 MIN_WORDS = 200
 MAX_WORDS = 1000
@@ -34,7 +41,7 @@ STYLE_NOTES = {
     "cliches": "in the event that, take action to, utilize, hereby and the like with the forms "
     f"of their verbs; {OFFICIALESE}",
     "mean_sentence_len": "read by the advice of the Plain English Campaign, an average of 15 "
-    "to 20 words: up to 20 is plain English",
+    "to 20 words: up to 20 is plain English; a norm of texts that inform, not of fiction and verse",
 }
 FOUND_NOTE = (
     "count - the number of occurrences, found - the words and phrases found with their "
@@ -110,7 +117,7 @@ def style_group(analysis: Analysis) -> GroupResult:
             details = {"count": len(found[name]), "found": dict(counts.most_common(TOP_FOUND))}
         description = ": ".join(filter(None, (ss.stats_desc[name], note)))
         stats[name] = stat(value, description, interpretation=ss.describe(name), details=details)
-    warnings = []
+    warnings = sentence_warnings(ss.mean_sentence_len, ["mean_sentence_len"])
     if n_words < MIN_WORDS:
         warnings.append(
             StatsWarning(

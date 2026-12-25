@@ -1,6 +1,6 @@
 import pytest
 
-from ents_mcp.language import NO_LETTERS, language_warnings
+from ents_mcp.language import NO_LETTERS, language_warnings, markup_warnings
 
 KNOWN = "Word forms of the English dictionary - only {} of the words of 3 or more letters in lower case: "
 
@@ -50,6 +50,25 @@ def test_no_language_warnings(text):
 
 def test_no_letters():
     assert language_warnings("123 456 7.89 2024") == [NO_LETTERS]
+
+
+@pytest.mark.parametrize(
+    "markup",
+    [
+        "```python\nfor word in words:\n    print(word)\n```",
+        "<div class='note'><b>Note</b></div>",
+        "https://example.org/a/long/address/of/a/page",
+        "| Name | Value |\n| ---- | ----- |\n| cat | 1 |",
+    ],
+    ids=["code", "html", "link", "table"],
+)
+def test_markup(markup):
+    """Markup of more than 5% of the characters gets a warning, a link in a long text does not"""
+    text = "The dog eats meat and the cat drinks milk. "
+    (warning,) = markup_warnings(f"{text}\n{markup}\n{text}")
+    assert warning.startswith("Code, HTML tags, links and rows of tables take ")
+    assert markup_warnings(f"{text * 40}\n{markup}\n{text * 40}") == []
+    assert markup_warnings(text + "2 < 3 | 5 > 4 | a") == []
 
 
 def test_threshold():

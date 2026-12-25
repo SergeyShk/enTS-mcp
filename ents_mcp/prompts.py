@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from .inputs import FILE_SCHEME, is_link
@@ -33,6 +34,15 @@ TRUNCATED = (
 )
 
 
+LIKE_FILE = (
+    "The argument of the prompt, {argument}, looks like the name of a file or an address of a "
+    "page. The tools read a file by its absolute path in path: find the path, and if you cannot, "
+    "ask the user for it; pass a page as its text."
+)
+# notes.txt, ./notes, @notes.txt, https://example.org/a
+FILE_NAME = re.compile(r"\S*[/\\]\S*|\S+\.[A-Za-z]\w{1,4}")
+
+
 def is_text(argument: str) -> bool:
     """Whether an argument of a prompt is a text: one word is an argument the client cut"""
     return len(argument.split()) > 1
@@ -61,6 +71,12 @@ def is_source(argument: str) -> bool:
     return "\n" not in line and (is_link(line) or is_path)
 
 
+def unquoted(argument: str) -> str:
+    """Argument of a prompt without the quotes around a path"""
+    line = argument.strip()
+    return line[1:-1] if len(line) > 2 and line[0] == line[-1] and line[0] in "\"'" else line
+
+
 def source(text: str) -> str:
     """
     End of a prompt: the text passed or the instruction to take it from the conversation
@@ -68,9 +84,9 @@ def source(text: str) -> str:
     Description:
         A path to a file or a link to a dataset means that the tools read the
         text by path, an empty argument - that the text is already in the
-        conversation, another argument of one word - that the client cut the
-        text; then the model takes the text from the conversation and tells
-        how to call the prompt
+        conversation, the name of a file - that the model finds its path, another
+        argument of one word - that the client cut the text; then the model takes
+        the text from the conversation and tells how to call the prompt
 
     Arguments:
         text (str): Text from the argument of the prompt
@@ -88,10 +104,13 @@ def source(text: str) -> str:
         >>> source('"The').startswith('The argument of the prompt came incomplete ("The)')
         True
     """
-    if is_source(text):
-        return SOURCE.format(source=text.strip())
+    path = unquoted(text)
+    if is_source(path):
+        return SOURCE.format(source=path)
     if is_text(text):
         return f"Text:\n\n{text}"
+    if FILE_NAME.fullmatch(path):
+        return LIKE_FILE.format(argument=path)
     if not text.strip():
         return FROM_CONVERSATION
     return TRUNCATED.format(arguments=text.strip(), from_conversation=FROM_CONVERSATION)
@@ -106,7 +125,7 @@ def readability_review(text: str = "") -> str:
 
 1. Call analyze_text with the groups basic, readability and syntax. If the user names the grade of the readers, pass it in reader_grade and the genre of the text in norms_genre: fiction or informational.
 2. {READ_WARNINGS}
-3. By the consensus grade and its interpretation name the school stage of the United States and the age of the reader. If the grade formulas, the reading ease and the Dale-Chall score disagree markedly, say so. With the grade of the readers compare the text with the norms of their stage by the features level_*. The scales and the norms are in the resource ents://scales/readability.
+3. By the consensus grade and its interpretation name the school stage of the United States and the age of the reader. If the grade formulas, the reading ease and the Dale-Chall score disagree markedly, say so. With the grade of the readers judge by the features level_*, the norms of their stage: the stage of the consensus grade is nominal, for an informational text it runs above the grade of the readers. The scales and the norms are in the resource ents://scales/readability.
 4. Explain what makes the text hard: the length of the sentences, long words, words of many syllables and unfamiliar words, the dependency distance and the depth of the tree, subordinate, participial and gerund clauses. Rely on the values, not on an impression.
 5. Suggest specific edits with quotations from the text: which sentences to split, which words to replace.
 
@@ -141,7 +160,7 @@ def verse_review(text: str = "") -> str:
 2. {READ_WARNINGS}
 3. Name the meter and its feet (iambic, 5 feet - the iambic pentameter), assess the departures from it: the pyrrhics, strong places without a stress, and the inverted feet, missing and extra syllables; if the meter is not determined, suggest what verse it is (free verse, accentual verse, a poem too short to tell).
 4. Describe the rhyme by the schemes of the stanzas, the strophes and the form of the poem: perfect or imperfect (love - prove may have been a perfect rhyme for the poet: the sounds are those of today's American pronunciation); and the line endings: masculine, feminine, dactylic.
-5. Assess the sound patterns by the indices of alliteration and assonance of the group phon (repeated sounds, not the rhyme) and quote the lines where they are heard.
+5. Quote the lines where sounds are repeated. The indices of alliteration and assonance of the group phon tell only whether the repetitions gather in places, and only in a text of 100 words and more: they do not say that a poem has no alliteration.
 6. If the rhythm is worth showing, call visualize with chart = rhythm.
 
 {source(text)}"""
@@ -154,15 +173,22 @@ def compare_review(text_a: str = "", text_b: str = "") -> str:
     :param text_b: Second text (B); not given - the text from the previous messages of the conversation
     """
     arguments = {"A": text_a, "B": text_b}
+    arguments = {
+        label: unquoted(text) if is_source(unquoted(text)) else text
+        for label, text in arguments.items()
+    }
     given = {label: text for label, text in arguments.items() if is_text(text) or is_source(text)}
     cut = [
         text.strip() for label, text in arguments.items() if text.strip() and label not in given
     ]
+    files = [text for text in map(unquoted, cut) if FILE_NAME.fullmatch(text)]
     if len(given) == 1:
         missing = COMPARE_ONE_FROM_CONVERSATION.format(label="B" if "A" in given else "A")
     else:
         missing = "" if given else COMPARE_FROM_CONVERSATION
-    if cut:
+    if files:
+        missing = " ".join(LIKE_FILE.format(argument=name) for name in files)
+    elif cut:
         missing = TRUNCATED.format(arguments=", ".join(cut), from_conversation=missing)
     texts = "\n\n".join(
         [missing] * bool(missing)
@@ -175,9 +201,9 @@ def compare_review(text_a: str = "", text_b: str = "") -> str:
     )
     return f"""Compare the two texts by style and vocabulary.
 
-1. Call compare_texts with a = [text A] and b = [text B]: the window size is chosen by the length of the texts. If compare_texts answers that there are fewer than two windows (a text of fewer than 200 words), compare the results of analyze_text for both texts.
+1. Call compare_texts with a = [text A] and b = [text B]: the window size is chosen by the length of the texts. If compare_texts answers that there are fewer than two windows (a text of fewer than 200 words), compare the results of analyze_text for both texts with the groups basic, style, morph and syntax.
 2. Call keyness with the text A and reference = the text B, then with positive = false: these are the words more and less frequent in A than in B.
 3. {READ_WARNINGS} With one text per corpus the differences may be features of the text, not of the author or the genre.
-4. Describe the main differences by the features with the largest absolute Cliff's delta and by the keywords, with quotations from both texts.
+4. If the response says that no difference is significant, call compare_texts once more with window = 100; if there is still none, say so first and give the features as observations on these texts, not as differences of style. Otherwise describe the differences with p_holm below 0.05, the largest absolute Cliff's delta first, and the keywords, with quotations from both texts.
 
 {texts}"""

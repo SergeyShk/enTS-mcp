@@ -8,7 +8,7 @@ The server works over stdio: the client runs it as the `ents-mcp` command. The e
 pip install ents-mcp
 ```
 
-Then the client configuration names `ents-mcp` instead of `uvx ents-mcp`.
+Then the client configuration names `ents-mcp` instead of `uvx ents-mcp`. A command of a virtual environment is given by its full path, which `which ents-mcp` prints in the environment (`where ents-mcp` on Windows).
 
 ## Connecting to a client { #clients }
 
@@ -24,7 +24,7 @@ Then the client configuration names `ents-mcp` instead of `uvx ents-mcp`.
 
     The easiest way is the bundle: download the file `ents-mcp-<version>.mcpb` from the [latest release](https://github.com/SergeyShk/enTS-mcp/releases/latest) and open it - Claude Desktop offers to install the server. Claude Desktop installs Python and the dependencies itself; the first start takes up to a minute. The largest length of a text is set in the settings of the bundle. The bundle does not download the [data](#data): the command `uvx ents-mcp download` does, it needs [uv](https://docs.astral.sh/uv/getting-started/installation/), and the bundle finds them in the same data directory.
 
-    Or add the server to `claude_desktop_config.json` (Settings - Developer - Edit Config): on macOS it is in `~/Library/Application Support/Claude/`, on Windows in `%APPDATA%\Claude\`.
+    Or add the server to `claude_desktop_config.json` (Settings - Developer - Edit Config): on macOS it is in `~/Library/Application Support/Claude/`, on Windows in `%APPDATA%\Claude\`, on Linux in `~/.config/Claude/`.
 
     ```json
     {
@@ -65,7 +65,7 @@ The data are kept in the user data directory and survive server updates:
 | Linux | `~/.local/share/ents-mcp` |
 | Windows | `%LOCALAPPDATA%\ents-mcp` |
 
-The `ENTS_DATA_DIR` variable sets another directory by an absolute path, for example the one where the enTS library has already downloaded its data. The command `download` needs the same variable: `ENTS_DATA_DIR=<directory> uvx ents-mcp download`.
+The `ENTS_DATA_DIR` variable sets another directory by an absolute path, for example the one where the enTS library has already downloaded its data. The command `download` needs the same variable: `ENTS_DATA_DIR=<directory> uvx ents-mcp download`, in PowerShell `$env:ENTS_DATA_DIR="<directory>"; uvx ents-mcp download`.
 
 ## Server over HTTP { #http }
 

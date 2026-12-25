@@ -1,3 +1,4 @@
+import re
 from typing import get_args
 
 from ents import BasicStats, ReadabilityStats
@@ -88,15 +89,28 @@ def test_readability_numbers_only():
 
 
 def test_readability_warnings(seeds):
-    words, sentences = readability_group(Analysis(PROVERB, Options(reader_grade=4)))[1]
+    options = Options(reader_grade=4, norms_genre="fiction")
+    words, sentences = readability_group(Analysis(PROVERB, options))[1]
     assert words.startswith("Words in the text without numbers: 11, fewer than 100. The norms")
     assert sentences.startswith("Sentences in the text: 1, fewer than 30. The readability")
-    assert readability_group(Analysis(seeds, Options(reader_grade=4)))[1] == []
+    assert readability_group(Analysis(seeds, options))[1] == []
+
+
+def test_no_punctuation(seeds):
+    """A text without periods is one sentence: the values that rest on its length make no sense"""
+    options = Options(reader_grade=4, norms_genre="fiction")
+    text = " ".join(re.findall(r"\w+", seeds))
+    stats, warnings = readability_group(Analysis(text, options))
+    assert stats["consensus_grade"]["value"] > 50
+    assert warnings[0].startswith("Words per sentence: 267, more than 100: the text seems")
+    assert "forcast" not in warnings[0].names
+    assert {"consensus_grade", "level_words_per_sent"} <= set(warnings[0].names)
 
 
 def test_level_norms(seeds):
     """With the grade of the reader the features are read by the norms of its stage"""
-    stats, warnings = readability_group(Analysis(seeds, Options(reader_grade=4)))
+    options = Options(reader_grade=4, norms_genre="fiction")
+    stats, warnings = readability_group(Analysis(seeds, options))
     features = level_features(seeds)
     levels = norms(stats)
     assert list(levels) == [f"level_{name}" for name in LEVEL_NORMS_DESC]
@@ -107,9 +121,10 @@ def test_level_norms(seeds):
         "value": 7.824,
         "interpretation": "below the norm of the stage",
         "stage": "elementary school, grades 1-5 (6-11 years)",
+        "genre": "fiction",
         "norm": [8.5, 15.0],
         "description": "Words per sentence against norm, the quartiles of the texts of the "
-        "school stage in stage, of the genre norms_genre",
+        "school stage in stage, of the genre in genre; numbers are not counted as words",
     }
     assert levels["level_mtld"]["interpretation"] == "within the norm of the stage"
     assert warnings == []
@@ -117,7 +132,7 @@ def test_level_norms(seeds):
 
 def test_level_norms_consensus_grade(seeds):
     """Without the grade of the reader the stage is that of the consensus grade, which is not read by it"""
-    stats, (warning,) = readability_group(Analysis(seeds))
+    stats, (warning, _) = readability_group(Analysis(seeds))
     levels = norms(stats)
     assert list(levels) == [
         f"level_{name}" for name in LEVEL_NORMS_DESC if name != "consensus_grade"
@@ -142,15 +157,37 @@ def test_level_norms_genre(seeds):
     assert warnings == []
 
 
+def test_level_norms_no_genre(seeds):
+    """Without the genre the norms are those of fiction, and the response says so"""
+    stats, (warning,) = readability_group(Analysis(seeds, Options(reader_grade=4)))
+    assert {item["genre"] for item in norms(stats).values()} == {"fiction"}
+    assert warning == (
+        "norms_genre is not set, and the genre of the norms is fiction (stories): for a text that "
+        "informs and tells no story set informational"
+    )
+
+
+def test_level_norms_boundary(monkeypatch):
+    """The reading is that of the value in the response, not of the digits it leaves out"""
+    monkeypatch.setattr(
+        "ents.readability_stats.level_features", lambda text: {"letters_per_word": 4.40002}
+    )
+    stats, _ = readability_group(Analysis(PROVERB, Options(reader_grade=10)))
+    assert stats["level_letters_per_word"]["value"] == 4.4
+    assert stats["level_letters_per_word"]["norm"] == [4.2, 4.4]
+    assert stats["level_letters_per_word"]["interpretation"] == "within the norm of the stage"
+
+
 def test_level_norms_missing(seeds):
     """The fiction of grades 6-8 has no norms in enTS, and above the school there are none at all"""
-    stats, (warning,) = readability_group(Analysis(seeds, Options(reader_grade=7)))
+    options = Options(reader_grade=7, norms_genre="fiction")
+    stats, (warning,) = readability_group(Analysis(seeds, options))
     assert norms(stats) == {}
     assert warning == (
         "enTS has no norms of the stage middle school, grades 6-8 (11-14 years) for the genre "
         "fiction (stories): the features level_* are not computed"
     )
-    stats, (missing, stage, _) = readability_group(Analysis(COLLEGE))
+    stats, (missing, stage, *_) = readability_group(Analysis(COLLEGE))
     assert stats["consensus_grade"]["value"] > 12.5
     assert norms(stats) == {}
     assert missing.startswith("enTS has no norms of the stage graduate school")
@@ -159,7 +196,8 @@ def test_level_norms_missing(seeds):
 
 def test_level_norms_undefined():
     """MTLD of a text without repetitions is infinite: no value and no reading"""
-    stats, _ = readability_group(Analysis("Hello."))
+    stats, warnings = readability_group(Analysis("Hello."))
+    assert "Undefined on this text: level_mtld - every word of the text occurs once" in warnings
     assert stats["level_mtld"]["value"] is None
     assert "interpretation" not in stats["level_mtld"]
 

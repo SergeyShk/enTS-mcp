@@ -43,8 +43,6 @@ def test_undefined_warnings():
 
 def test_analysis():
     analysis = Analysis("The dog eats meat.")
-    assert analysis.options == Options(
-        distributions=False, reader_grade=None, norms_genre="fiction"
-    )
+    assert analysis.options == Options(distributions=False, reader_grade=None, norms_genre=None)
     assert isinstance(analysis.basic, BasicStats)
     assert analysis.basic is analysis.basic

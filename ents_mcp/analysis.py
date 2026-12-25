@@ -19,6 +19,8 @@ UNDEFINED_PREFIX = "Undefined on this text: "
 OTHER_REASON = "the value is undefined on such a text"
 # Characters of the lines or rows of a response in JSON
 RESPONSE_BUDGET = 40_000
+# Verse of one long sentence has up to about a hundred words in it
+MAX_SENT_WORDS = 100
 
 
 class StatsWarning(str):
@@ -64,14 +66,15 @@ class Options:
         distributions (bool): Add the distributions to the group basic
         reader_grade (int | None): Grade of the reader for the norms of the school stages;
             None - the consensus grade of the text
-        norms_genre (str): Genre of the norms of the school stages of enTS
+        norms_genre (str | None): Genre of the norms of the school stages of enTS;
+            None - not known, the norms of fiction
         blank_lines (bool): A paragraph of the group cohesion is a part of the text between
             blank lines, not a line
     """
 
     distributions: bool = False
     reader_grade: int | None = None
-    norms_genre: NormsGenre = "fiction"
+    norms_genre: NormsGenre | None = None
     blank_lines: bool = False
 
 
@@ -216,6 +219,35 @@ def reason_warnings(
         warning
         for reason, items in by_reason.items()
         for warning in undefined_warnings(items, reason)
+    ]
+
+
+def sentence_warnings(mean_len: float, names: Iterable[str]) -> list[str]:
+    """
+    Warning about a text whose sentences are too long to be sentences
+
+    Arguments:
+        mean_len (float): Words per sentence
+        names (Iterable[str]): Statistics that rest on the length of the sentences
+
+    Returns:
+        list[str]: Warning if a sentence has more than 100 words on average, or an empty list
+
+    Example:
+        >>> sentence_warnings(21.5, ["lix"])
+        []
+        >>> sentence_warnings(1980, ["lix"])
+        ['Words per sentence: 1980, more than 100: the text seems to have no punctuation between its sentences, and the values that rest on their length make no sense']
+    """
+    if mean_len <= MAX_SENT_WORDS:
+        return []
+    return [
+        StatsWarning(
+            f"Words per sentence: {mean_len:.0f}, more than {MAX_SENT_WORDS}: the text seems to "
+            "have no punctuation between its sentences, and the values that rest on their length "
+            "make no sense",
+            names,
+        )
     ]
 
 

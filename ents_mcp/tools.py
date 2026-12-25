@@ -19,7 +19,7 @@ from .errors import ents_errors
 from .groups import DEFAULT_GROUPS, GROUPS, Group
 from .groups.basic import BASIC_DISTRIBUTIONS
 from .inputs import DATASET_SCHEME, PATH, TEXT, load_ents, read_source, read_sources
-from .language import language_warnings
+from .language import language_warnings, markup_warnings
 
 NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
 # Frequencies of a statistic that is a dictionary over a corpus: top_words of hundreds of texts has thousands of keys
@@ -51,13 +51,14 @@ def analyze_text(
         ),
     ] = None,
     norms_genre: Annotated[
-        NormsGenre,
+        NormsGenre | None,
         Field(
             description="Genre of the norms of the stages (group readability): fiction - "
             "stories, with norms for grades 1-5 and 9-12; informational - essays, speeches, "
-            "documents and popular science, with norms for all the grades 1-12"
+            "documents and popular science, with norms for all the grades 1-12; not set - fiction, "
+            "with a warning"
         ),
-    ] = "fiction",
+    ] = None,
     blank_lines: Annotated[
         bool,
         Field(
@@ -93,7 +94,7 @@ def analyze_text(
 
     Statistic groups:
     - basic: sentences, words, syllables, letters and punctuation marks; unique, long (7 or more letters), complex (3 or more syllables) and monosyllabic words with their shares.
-    - readability: the formulas of English and their consensus grade, read as a school stage of the United States and the reader age or by the bands of their scales (Flesch-Kincaid, Flesch reading ease, Coleman-Liau, ARI, SMOG, Gunning fog, Dale-Chall and others); the reading time. The features level_* are read by the norms of a school stage, the quartiles of its texts: for reader_grade, without it for the consensus grade, by the genre norms_genre; there are no norms above grade 12.
+    - readability: the formulas of English and their consensus grade, read as a school stage of the United States and the reader age or by the bands of their scales, numbers not counted as words (Flesch-Kincaid, Flesch reading ease, Coleman-Liau, ARI, SMOG, Gunning fog, Dale-Chall and others); the reading time. The features level_* are read by the norms of a school stage, the quartiles of its texts: for reader_grade, without it for the consensus grade, by the genre norms_genre; there are no norms above grade 12.
     - diversity: lexical diversity - TTR and its corrections, MATTR, MTLD, HD-D, entropy, the laws of Zipf and Heaps.
     - morph: parts of speech and 15 grammatical features in the context of the sentence; shares of the modal verbs, participles, passive participles, forms of be, contracted forms and adverbs in -ly.
     - phon: the sound of a text by the American pronunciation - vowels, sonorants and obstruents, consonant clusters, hiatuses, syllables, alliteration and assonance.
@@ -118,7 +119,7 @@ def analyze_text(
     text = read_source(text, path)
     analysis = Analysis(text, options)
     result: dict[str, Any] = {}
-    warnings = language_warnings(text)
+    warnings = language_warnings(text) + markup_warnings(text)
     with ents_errors():
         for group in dict.fromkeys(groups):
             result[group], group_warnings = GROUPS[group](analysis)
@@ -177,7 +178,7 @@ def texts_table(
     collected: list[str] = []
     for source in read_sources(text, path):
         analysis = Analysis(source.text, options)
-        found = language_warnings(source.text)
+        found = language_warnings(source.text) + markup_warnings(source.text)
         row: dict[str, Any] = {"path": source.link, "title": source.title}
         for group, keys in wanted.items():
             with ents_errors():
