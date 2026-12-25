@@ -31,7 +31,8 @@ COLLOCATION_MEASURES = {
     "always stands side by side gets {adjacent}, 1 - a pair found at every distance in the "
     "window",
     "log_likelihood": "log-likelihood G² (Dunning 1993): the significance of the link, negative - "
-    "the words occur together less often than by chance; critical values: {critical}",
+    "the words occur together less often than by chance; critical values for the window of "
+    "{window}: {critical}",
     "npmi": "normalized pointwise mutual information NPMI (Bouma 2009): from -1 to 1; 1 - the "
     "words occur only together and at every distance in the window, with window above 1 a "
     "pair that always stands side by side gets less than 1",
@@ -404,20 +405,21 @@ def collocations(
             f"No pairs occur together {min_freq} times or more at a distance of up to {window} "
             "words: decrease min_freq or increase window"
         )
+    # The frequency of a pair is divided by the window, and G² is as many times smaller
+    critical = {level: value / window for level, value in G2_CRITICAL_VALUES.items()}
     if measure == "log_likelihood":
-        chance = sum(abs(pair.score) < G2_CRITICAL_VALUES[SIGNIFICANCE] for pair in found)
+        chance = sum(abs(pair.score) < critical[SIGNIFICANCE] for pair in found)
         if chance:
             warnings.append(
                 f"Pairs that may occur together by chance (|G²| below "
-                f"{G2_CRITICAL_VALUES[SIGNIFICANCE]}): {chance} of {len(found)}; a longer text "
-                "gives more reliable collocations"
+                f"{critical[SIGNIFICANCE]:.3g}): {chance} of {len(found)}; a longer text gives "
+                "more reliable collocations"
             )
     description = COLLOCATION_MEASURES[measure].format(
         logdice_max=f"{14 - log2(window):.1f}",
         adjacent=f"{1 / window:.2g}",
-        critical=", ".join(
-            f"{value} - p < {level}" for level, value in G2_CRITICAL_VALUES.items()
-        ),
+        window=window,
+        critical=", ".join(f"{value:.3g} - p < {level}" for level, value in critical.items()),
     )
     return {
         "n_words": len(words),

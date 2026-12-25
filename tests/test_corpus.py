@@ -362,12 +362,14 @@ def test_lemma_warnings():
         assert not any("occurrences of the form" in item for item in result["warnings"])
 
 
-def test_collocations_chance(seeds):
-    """The pairs below the critical value of G² may be chance"""
-    result = collocations(seeds, measure="log_likelihood", window=2, top_n=200)
-    chance = sum(abs(item["score"]) < 3.84 for item in result["collocations"])
+@pytest.mark.parametrize("window", [1, 5])
+def test_collocations_chance(seeds, window):
+    """The pairs below the critical value of G², divided by the window as the frequency of a pair"""
+    result = collocations(seeds, measure="log_likelihood", window=window, top_n=200)
+    critical = 3.84 / window
+    chance = sum(abs(item["score"]) < critical for item in result["collocations"])
     assert 0 < chance < len(result["collocations"])
-    assert f"3.84): {chance} of {len(result['collocations'])};" in result["warnings"][-1]
-    assert "critical values: 3.84 - p < 0.05" in result["measure"]
-    strong = collocations(seeds, measure="log_likelihood", window=2, top_n=1)
+    assert f"{critical:.3g}): {chance} of {len(result['collocations'])};" in result["warnings"][-1]
+    assert f"window of {window}: {critical:.3g} - p < 0.05, " in result["measure"]
+    strong = collocations(seeds, measure="log_likelihood", window=window, top_n=1)
     assert strong["warnings"] == []
