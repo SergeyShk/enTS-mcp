@@ -47,6 +47,18 @@ def test_analyze_text_warnings():
     assert warnings[1].startswith("Words in the text: 4, fewer than 50")
 
 
+def test_analyze_text_markup():
+    text = f"{TEXT}\n\n```\nfor item in items:\n    print(item.name)\n```"
+    (warning,) = analyze_text(text, groups=("basic",))["warnings"]
+    assert warning.startswith("Code, HTML tags, links and rows of tables take ")
+
+
+def test_analyze_text_repeated_warnings():
+    """Two groups say once that the sentences have no end"""
+    warnings = analyze_text("cat dog " * 101, groups=("style", "readability"))["warnings"]
+    assert sum(item.startswith("The sentences have more than") for item in warnings) == 1
+
+
 def test_analyze_text_errors(monkeypatch):
     with pytest.raises(ToolError, match=r"^The data source has no words$"):
         analyze_text("...")
@@ -202,6 +214,15 @@ def test_per_text_language(literature):
     path.write_text("El perro ladra mientras los pájaros vuelan sobre la casa", encoding="utf-8")
     (warning,) = analyze_text(path=PROSE, per_text=("basic.n_words",))["warnings"]
     assert warning.startswith("Word forms of the English dictionary - only ")
+    assert warning.endswith(" (texts: 1)")
+
+
+def test_per_text_markup(literature):
+    """The markup of a text is counted in the warnings"""
+    path = literature / "prose" / "austen" / "1.txt"
+    path.write_text("The dog eats. <b>The cat</b> sleeps.", encoding="utf-8")
+    (warning,) = analyze_text(path=PROSE, per_text=("basic.n_words",))["warnings"]
+    assert warning.startswith("Code, HTML tags, links and rows of tables take ")
     assert warning.endswith(" (texts: 1)")
 
 

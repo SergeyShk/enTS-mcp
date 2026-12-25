@@ -20,7 +20,7 @@ UNDEFINED_PREFIX = "Undefined on this text: "
 OTHER_REASON = "the value is undefined on such a text"
 # Characters of the lines or rows of a response in JSON
 RESPONSE_BUDGET = 40_000
-# Verse of one long sentence has up to about a hundred words in it
+# Prose does not have such sentences, a poem of a single sentence does
 MAX_SENT_WORDS = 100
 
 
@@ -238,15 +238,15 @@ def sentence_warnings(mean_len: float, names: Iterable[str]) -> list[str]:
         >>> sentence_warnings(21.5, ["lix"])
         []
         >>> sentence_warnings(1980, ["lix"])
-        ['Words per sentence: 1980, more than 100: the text seems to have no punctuation between its sentences, and the values that rest on their length make no sense']
+        ['The sentences have more than 100 words on average: either the punctuation between them is lost or, as in some verse, they are that long; the values that rest on their length say nothing about the difficulty of the text']
     """
     if mean_len <= MAX_SENT_WORDS:
         return []
     return [
         StatsWarning(
-            f"Words per sentence: {mean_len:.0f}, more than {MAX_SENT_WORDS}: the text seems to "
-            "have no punctuation between its sentences, and the values that rest on their length "
-            "make no sense",
+            f"The sentences have more than {MAX_SENT_WORDS} words on average: either the "
+            "punctuation between them is lost or, as in some verse, they are that long; the values "
+            "that rest on their length say nothing about the difficulty of the text",
             names,
         )
     ]

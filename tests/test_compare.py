@@ -169,6 +169,11 @@ def test_keyness_reference_errors(text, reference, message):
         keyness(text, reference=reference)
 
 
+def test_keyness_empty_path(dicts):
+    """An empty path is a path not given: the reference is the dictionary"""
+    assert keyness(CAT, reference_path="") == keyness(CAT)
+
+
 def test_keyness_paths(tmp_path):
     text, reference = tmp_path / "text.txt", tmp_path / "reference.txt"
     text.write_text(REFERENCE, encoding="utf-8")
@@ -255,17 +260,20 @@ def test_compare_texts_single_texts(seeds):
         "Corpus A has one text: the interval of the difference of the medians is undefined"
     )
     assert not_significant.startswith("No difference is significant after Holm's correction")
-    assert "windows in A: 2, in B: 2. It needs more text" in not_significant
+    assert "windows in A: 2, in B: 2. So few windows do not show" in not_significant
+    assert "it needs more text, and" in not_significant
 
 
 def test_compare_texts_equal(seeds):
-    """Enough windows and no difference: the corpora do not differ, more text is not needed"""
-    result = compare_texts([seeds * 5], [seeds * 5], window=100)
-    assert result["n_windows"] == {"a": 13, "b": 13}
+    """Without a difference 20 windows are enough to say so, on fewer the test misses many"""
+    result = compare_texts([seeds * 8], [seeds * 8], window=100)
+    assert result["n_windows"] == {"a": 21, "b": 21}
     assert {item["cliff_delta"] for item in result["features"]} == {0.0}
     assert result["warnings"][-1].endswith(
-        "windows in A: 13, in B: 13. The differences of the corpora are within chance"
+        "in A: 21, in B: 21. The windows are enough, and no difference of the corpora is found"
     )
+    fewer = compare_texts([seeds * 7], [seeds * 8], window=100)["warnings"][-1]
+    assert "in A: 18, in B: 21. So few windows do not show that the corpora are alike" in fewer
 
 
 @pytest.mark.parametrize(("n_windows", "expected"), [(4, 1), (5, 0)])
@@ -311,7 +319,7 @@ def test_compare_texts_min_window(seeds):
         for label, lost, total in (("A", 66, 266), ("B", 70, 270))
     ]
     significance = next(item for item in warnings if item.startswith("No difference"))
-    assert "It needs more text; Cliff's delta" in significance
+    assert "it needs more text, and Cliff's delta" in significance
 
 
 def test_compare_texts_auto_window(seeds):
@@ -325,7 +333,7 @@ def test_compare_texts_whole(seeds):
     result = compare_texts([seeds, seeds * 2], [POEM, POEM * 2], whole_texts=True)
     assert result["window"] is None
     assert result["n_windows"] == result["n_texts"] == {"a": 2, "b": 2}
-    assert any("It needs more texts; Cliff's delta" in item for item in result["warnings"])
+    assert any("it needs more texts, and Cliff's delta" in item for item in result["warnings"])
 
 
 def test_compare_texts_paths(tmp_path, seeds):

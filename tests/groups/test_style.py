@@ -103,7 +103,7 @@ def test_style_length(n_words, expected):
 def test_style_no_punctuation():
     """A text without periods has no sentences to measure"""
     warning = style_group(Analysis("cat dog " * 101))[1][0]
-    assert warning.startswith("Words per sentence: 202, more than 100")
+    assert warning.startswith("The sentences have more than 100 words on average")
     assert warning.names == ("mean_sentence_len",)
 
 

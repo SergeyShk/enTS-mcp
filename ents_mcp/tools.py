@@ -128,7 +128,8 @@ def analyze_text(
         for stats in result.values():
             for item in stats.values():
                 item.pop("description", None)
-    return result | {"warnings": warnings}
+    # Two groups may warn about the same sentences
+    return result | {"warnings": list(dict.fromkeys(warnings))}
 
 
 def texts_table(

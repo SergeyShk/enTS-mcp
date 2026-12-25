@@ -102,7 +102,7 @@ def test_no_punctuation(seeds):
     text = " ".join(re.findall(r"\w+", seeds))
     stats, warnings = readability_group(Analysis(text, options))
     assert stats["consensus_grade"]["value"] > 50
-    assert warnings[0].startswith("Words per sentence: 267, more than 100: the text seems")
+    assert warnings[0].startswith("The sentences have more than 100 words on average: either")
     assert "forcast" not in warnings[0].names
     assert {"consensus_grade", "level_words_per_sent"} <= set(warnings[0].names)
 
@@ -187,11 +187,14 @@ def test_level_norms_missing(seeds):
         "enTS has no norms of the stage middle school, grades 6-8 (11-14 years) for the genre "
         "fiction (stories): the features level_* are not computed"
     )
-    stats, (missing, stage, *_) = readability_group(Analysis(COLLEGE))
+    stats, (missing, stage, *others) = readability_group(Analysis(COLLEGE))
     assert stats["consensus_grade"]["value"] > 12.5
     assert norms(stats) == {}
     assert missing.startswith("enTS has no norms of the stage graduate school")
     assert "Set reader_grade" in stage
+    assert not any("norms_genre is not set" in item for item in others)
+    _, (_, genre) = readability_group(Analysis(seeds, Options(reader_grade=7)))
+    assert genre.startswith("norms_genre is not set")
 
 
 def test_level_norms_undefined():

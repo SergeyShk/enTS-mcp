@@ -78,7 +78,7 @@ The opening and the portrait of a hero in *Pride and Prejudice* (A) and in *A Ch
         }
       ],
       "warnings": [
-        "No difference is significant after Holm's correction (p_holm < 0.05): windows in A: 2, in B: 2. It needs more texts; Cliff's delta on so few windows is a rough estimate",
+        "No difference is significant after Holm's correction (p_holm < 0.05): windows in A: 2, in B: 2. So few windows do not show that the corpora are alike: it needs more texts, and Cliff's delta is a rough estimate",
         "Beyond top_n there are 48 more features with the same absolute Cliff's delta 1.0: with equal delta the features are ordered by the relative difference of the medians; top_n gives more features"
       ]
     }

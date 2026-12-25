@@ -201,7 +201,10 @@ def level_norms_stats(analysis: Analysis, consensus_grade: float, *, n_words: in
                 names,
             )
         )
-    if options.norms_genre is None:
+    # Above grade 12 no genre has norms
+    if options.norms_genre is None and any(
+        level_norms(grade, genre=item) for item in NORMS_GENRES
+    ):
         warnings.append(
             StatsWarning(
                 f"norms_genre is not set, and the genre of the norms is {genre} "

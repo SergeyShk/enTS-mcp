@@ -369,7 +369,9 @@ def test_collocations_chance(seeds, window):
     critical = 3.84 / window
     chance = sum(abs(item["score"]) < critical for item in result["collocations"])
     assert 0 < chance < len(result["collocations"])
-    assert f"{critical:.3g}): {chance} of {len(result['collocations'])};" in result["warnings"][-1]
+    assert result["warnings"][-1].endswith(
+        f"{critical:.3g}): {chance} of {len(result['collocations'])}"
+    )
     assert f"window of {window}: {critical:.3g} - p < 0.05, " in result["measure"]
     strong = collocations(seeds, measure="log_likelihood", window=window, top_n=1)
     assert strong["warnings"] == []

@@ -1,5 +1,5 @@
 from functools import partial
-from math import ceil, comb
+from math import ceil
 from typing import Annotated, Any, Literal
 
 from fastmcp.exceptions import ToolError
@@ -69,6 +69,8 @@ MIN_WINDOW = 100
 WINDOW_RATIO = 1.25
 # On fewer windows the test of enTS, a normal approximation with ties, finds differences of one kind of texts
 FEW_WINDOWS = 5
+# On fewer windows of 200 words the test often finds no difference of two authors: 1 time in 5 at 12, in 18 at 20
+ENOUGH_WINDOWS = 20
 LOST_SHARE = 0.1
 
 
@@ -143,7 +145,7 @@ def keyness(
     warnings = language_warnings(text)
     target: Any
     source: Any
-    if reference is None and reference_path is None:
+    if reference is None and not reference_path:
         if n > 1:
             raise ToolError(
                 "Phrases (n from 2) are compared only with a reference text: pass reference or "
@@ -450,15 +452,14 @@ def compare_texts(
     more = {None: "more texts", MIN_WINDOW: "more text"}.get(size, "more text or a smaller window")
     in_corpora = f"windows in A: {n_windows['a']}, in B: {n_windows['b']}"
     if not (table["p_holm"] < SIGNIFICANCE).any():
-        # The smallest p of the test: all the windows of A above all those of B
-        smallest = 2 / comb(sum(n_windows.values()), n_windows["a"]) * len(table)
         warnings.append(
             f"No difference is significant after Holm's correction (p_holm < {SIGNIFICANCE}): "
             f"{in_corpora}. "
             + (
-                f"It needs {more}; Cliff's delta on so few windows is a rough estimate"
-                if smallest >= SIGNIFICANCE
-                else "The differences of the corpora are within chance"
+                f"So few windows do not show that the corpora are alike: it needs {more}, and "
+                "Cliff's delta is a rough estimate"
+                if min(n_windows.values()) < ENOUGH_WINDOWS
+                else "The windows are enough, and no difference of the corpora is found"
             )
         )
     elif min(n_windows.values()) < FEW_WINDOWS:
