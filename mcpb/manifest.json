@@ -1,0 +1,97 @@
+{
+  "manifest_version": "0.4",
+  "name": "ents-mcp",
+  "display_name": "enTS",
+  "version": "0.1.0",
+  "description": "MCP server for enTS: statistics of English texts as tools for LLM agents",
+  "long_description": "Readability with the school stage and the age of the reader and the norms of the stages, officialese and plain English, verse meter, rhyme and form, lexical diversity, morphology, syntax, cohesion, keywords, concordance, collocations, text charts, reference texts of the enTS datasets and comparison of texts by style, computed by the enTS library. The frequency dictionary and the datasets are not in the bundle: they are downloaded with uv - the dictionary by `uvx ents-mcp download`, a dataset by `uvx ents-mcp download <dataset>` - and the bundle finds them in the same data directory.",
+  "author": {
+    "name": "Sergey Shkarin",
+    "url": "https://github.com/SergeyShk"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SergeyShk/enTS-mcp"
+  },
+  "homepage": "https://sergeyshk.github.io/enTS-mcp/",
+  "documentation": "https://sergeyshk.github.io/enTS-mcp/",
+  "support": "https://github.com/SergeyShk/enTS-mcp/issues",
+  "icon": "icon.png",
+  "server": {
+    "type": "uv",
+    "entry_point": "server.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "${__dirname}",
+        "server.py"
+      ],
+      "env": {
+        "ENTS_MCP_MAX_TEXT_LENGTH": "${user_config.max_text_length}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "analyze_text",
+      "description": "Statistics of an English text in eleven groups with readings by scales and norms"
+    },
+    {
+      "name": "kwic",
+      "description": "Occurrences of a word or phrase with context"
+    },
+    {
+      "name": "collocations",
+      "description": "Pairs of words that occur together more often than by chance"
+    },
+    {
+      "name": "dispersion",
+      "description": "How evenly words are spread over a text"
+    },
+    {
+      "name": "keyness",
+      "description": "Keywords against American books or another text"
+    },
+    {
+      "name": "compare_texts",
+      "description": "How two corpora of texts differ by style features"
+    },
+    {
+      "name": "visualize",
+      "description": "A chart of a text as a PNG image with a summary in numbers"
+    },
+    {
+      "name": "find_texts",
+      "description": "Texts of the enTS datasets as links for the other tools"
+    }
+  ],
+  "user_config": {
+    "max_text_length": {
+      "type": "number",
+      "title": "Max text length",
+      "description": "Largest number of characters of a text or a corpus that a tool accepts",
+      "default": 500000,
+      "min": 1
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "linux",
+      "win32"
+    ],
+    "runtimes": {
+      "python": ">=3.11"
+    }
+  },
+  "keywords": [
+    "english",
+    "text",
+    "readability",
+    "statistics",
+    "nlp"
+  ],
+  "license": "MIT"
+}

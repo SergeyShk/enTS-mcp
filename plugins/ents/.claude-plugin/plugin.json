@@ -1,0 +1,17 @@
+{
+  "name": "ents",
+  "displayName": "enTS",
+  "version": "0.1.0",
+  "description": "Statistics of English texts: the enTS-mcp server and a skill that picks its tools for the task and reads the results",
+  "author": {
+    "name": "Sergey Shkarin",
+    "url": "https://github.com/SergeyShk"
+  },
+  "homepage": "https://sergeyshk.github.io/enTS-mcp/",
+  "repository": "https://github.com/SergeyShk/enTS-mcp",
+  "license": "MIT",
+  "keywords": ["english", "nlp", "readability", "text-analysis", "linguistics", "mcp"],
+  "icon": "./icon.png",
+  "documentationUrl": "https://sergeyshk.github.io/enTS-mcp/",
+  "supportUrl": "https://github.com/SergeyShk/enTS-mcp/issues"
+}

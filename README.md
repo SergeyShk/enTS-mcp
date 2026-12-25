@@ -47,8 +47,17 @@ The `lexical` group and `keyness` against the language need the frequency dictio
 uvx ents-mcp download
 ```
 
+The Claude Code plugin installs the server together with the [skill](https://sergeyshk.github.io/enTS-mcp/installation/#skill) that tells the agent how to use it:
+
+```
+/plugin marketplace add SergeyShk/enTS-mcp
+/plugin install ents@ents-mcp
+```
+
 Connecting to Claude Desktop, Cursor and other clients, the datasets of `find_texts`, the server over HTTP and the Docker image, and the settings are in the [documentation](https://sergeyshk.github.io/enTS-mcp/installation/).
 
 ## License
 
 [MIT](https://github.com/SergeyShk/enTS-mcp/blob/master/LICENSE.txt). Of what the server installs, the CMU Pronouncing Dictionary of enTS is under BSD 2-Clause, its list of frequent lemmas from Google Books Ngram is under CC BY 3.0, the models of [enMorph](https://github.com/SergeyShk/enMorph) and [enSyntax](https://github.com/SergeyShk/enSyntax) are under CC BY-SA 4.0. The data that `ents-mcp download` downloads are distributed on the terms of their authors: the frequency dictionary of [Google Books Ngram](https://storage.googleapis.com/books/ngrams/books/datasetsv3.html) (CC BY 3.0), the works of [Standard Ebooks](https://standardebooks.org) (public domain), the poems of the [Eighteenth-Century Poetry Archive](https://www.eighteenthcenturypoetry.org) and the articles of [OneStopEnglish](https://github.com/nishkalavallabhi/OneStopEnglishCorpus) (CC BY-SA 4.0).
+
+<!-- mcp-name: io.github.SergeyShk/ents-mcp -->
