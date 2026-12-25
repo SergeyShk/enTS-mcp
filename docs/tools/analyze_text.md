@@ -113,7 +113,7 @@ On a text shorter than 30 sentences the formulas are unstable, and the response 
 
 #### Norms of the school stages { #norms }
 
-The features `level_*` - sentence length, word length, the share of words of three or more syllables, MTLD and the consensus grade - are compared with the texts that pupils of a school stage read: `norm` holds the quartiles of those texts, `stage` names the stage, and the reading says whether the feature is below, within or above the norm. The stage is that of `reader_grade`; without it the stage comes from the consensus grade of the text, which is not the grade of its readers, and `level_consensus_grade` is not given. Fiction has norms for grades 1-5 and 9-12, informational texts for grades 1-12.
+The features `level_*` - sentence length, word length, the share of words of three or more syllables, MTLD and the consensus grade - are compared with the texts that pupils of a school stage read: `norm` holds the quartiles of those texts, `stage` names the stage, and the reading says whether the feature is below, within or above the norm. The stage is that of `reader_grade`; without it the stage comes from the consensus grade of the text, which is not the grade of its readers, and `level_consensus_grade` is not given. Fiction has norms for grades 1-5 and 9-12, informational texts for grades 1-12; at the other stages, above grade 12 too, the features are not given, and a warning says so.
 
 </div>
 
@@ -168,7 +168,7 @@ Cohesion after Coh-Metrix and TAACO: overlaps of nouns, arguments and content wo
 `style` · [StyleStats](https://sergeyshk.github.io/enTS/stats/style_stats/) · [`ents://scales/style`](../resources.md#resources)
 { .metric-meta }
 
-The mean sentence length is read by the advice of the Plain English Campaign: up to 20 words is plain English. The markers of officialese - verbal nouns, compound prepositions («in accordance with»), parenthetical expressions, clichés («in the event that», «utilize») - come with the number of occurrences `count` and the words and phrases found `found`; the suffixes of verbal nouns also catch rarer nouns that come from no verb («regiment»). To check a text for plain English, take this group together with [`syntax`](#syntax), which has the passive and the other syntactic markers.
+The mean sentence length is read by the advice of the Plain English Campaign: up to 20 words is plain English. The norm is meant for texts that inform the reader, not for fiction and verse. The markers of officialese - verbal nouns, compound prepositions («in accordance with»), parenthetical expressions, clichés («in the event that», «utilize») - come with the number of occurrences `count` and the words and phrases found `found`; the suffixes of verbal nouns also catch rarer nouns that come from no verb («regiment»). To check a text for plain English, take this group together with [`syntax`](#syntax), which has the passive and the other syntactic markers.
 
 The SEO metrics - classic and academic nausea, water content, spam score and naturalness by Zipf's law - have no norms for English: texts are compared with each other. They are meant for texts of a few hundred words, and on a text shorter than 200 or longer than 1000 words the response warns about it.
 
@@ -240,7 +240,7 @@ With `per_text` the response has the keys `per_text` and `warnings`. In `per_tex
 | Field | Type | Description |
 | :---- | :--- | :---------- |
 | `stats` | `array[string]` | The requested statistics |
-| `rows` | `array[object]` | A row per text: the link `path`, the title `title` and the values by the keys «group.key»; `null` where the group does not give the statistic |
+| `rows` | `array[object]` | A row per text: the link `path`, the title `title` and the values by the keys «group.key», `null` where the group does not give the statistic; the rows are limited to about 40,000 characters, and a warning tells how many are shown |
 | `summary` | `object` | A summary of every statistic over all the texts: the number of texts `n` and for numbers the mean `mean`, the smallest `min` and the largest `max`, for strings (the meter) the frequencies of the values `counts`, for dictionaries (parts of speech, rhyme schemes) the summed frequencies `totals`, up to the 20 most frequent |
 
 A warning that several texts have comes once with the number of the texts, and the differing numbers in it as a range («Sentences in the text: 1-3, fewer than 30... (texts: 30)»).

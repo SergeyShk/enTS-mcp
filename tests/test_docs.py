@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from fastmcp import Client
 
+from ents_mcp.datasets import DATASETS, find_texts
 from ents_mcp.groups import GROUPS
 from ents_mcp.server import mcp
 from ents_mcp.tools import analyze_text
@@ -108,7 +109,13 @@ def test_signatures_and_parameters(page, schemas):
             limits = {str(option[key]) for key in ("maximum", "maxItems") if key in option}
             assert limits <= set(re.findall(r"\d+", description.replace(",", ""))), param
             values = option.get("enum", option.get("items", {}).get("enum", []))
-            assert page.stem == "analyze_text" or set(values) <= set(FIELD.findall(description))
+            named = set(FIELD.findall(description))
+            if param == "groups":
+                named = set(re.findall(r"^\| \[`(\w+)`\]", section(text, "Groups"), re.MULTILINE))
+            assert set(values) <= named, param
+            if bounds := re.search(r"from ([\d,]+) to ([\d,]+)", description):
+                low, high = (int(number.replace(",", "")) for number in bounds.groups())
+                assert (low, high) == (option["minimum"], option["maximum"]), param
 
 
 @all_pages
@@ -140,6 +147,21 @@ def test_statistic_fields(seeds):
     fields = {key for group in GROUPS for stat in response[group].values() for key in stat}
     table = section(text, "Result").split("\n\n")[2]
     assert set(re.findall(r"^\| `(\w+)`", table, re.MULTILINE)) == fields
+
+
+def test_find_texts_result(literature, poetry, articles):
+    """The result tables of find_texts name the fields of the response and of the records"""
+    text = (DOCS / "tools" / "find_texts.md").read_text(encoding="utf-8")
+    fields, records = [
+        block for block in section(text, "Result").split("\n\n") if block.startswith("| ")
+    ]
+    response = find_texts("one_stop_english")
+    assert set(re.findall(r"^\| `(\w+)`", fields, re.MULTILINE)) == set(response)
+    described = dict(re.findall(r"^\| `(\w+)` \| (.+) \|$", records, re.MULTILINE))
+    assert set(described) == set(DATASETS)
+    for dataset, names in described.items():
+        record = find_texts(dataset)["texts"][0]
+        assert set(FIELD.findall(names)) == set(record) - {"path", "n_chars"}
 
 
 def check_result_tables(section: str, response: dict[str, Any]) -> None:

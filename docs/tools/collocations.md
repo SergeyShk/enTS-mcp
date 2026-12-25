@@ -10,7 +10,7 @@ The pair frequency `freq_pair` is the number of position pairs where the right w
 
 Errors - [those common to the tools](index.md#errors), a text without words, a `node` that is not one word and `side` without `node`.
 
-The company of «door» in the first stanzas of Poe's *The Raven*:
+The company of «door» in the first and the third stanzas of Poe's *The Raven*:
 
 === "Call"
 

@@ -8,7 +8,7 @@ Comparison of two corpora by style features - for authorship attribution, compar
 
 A text is cut in a row into windows of exactly `window` words; a remainder shorter than a window and a text shorter than a window are left out of the comparison. The response warns about such texts and about a loss of more than 10% of the words of a corpus, and a smaller window loses less text. When whole texts are compared, the response warns if the mean text length differs noticeably between the corpora: features that depend on the text length differ because of it as well.
 
-Each corpus needs at least two windows. Several texts per corpus are more reliable: the windows of one text are not independent, and with few texts `p_holm` is understated.
+Several texts per corpus are more reliable: the windows of one text are not independent, and with few texts `p_holm` is understated.
 
 Errors - [those common to the tools](index.md#errors) and:
 
@@ -92,7 +92,7 @@ The opening and the portrait of a hero in *Pride and Prejudice* (A) and in *A Ch
 | `b` | `array[string]` | `[]` | Texts of the second corpus, up to 1000 |
 | `a_paths` | `array[string]` | `[]` | Absolute paths to files with texts of the first corpus or [links](find_texts.md) `ents://datasets/...`, up to 1000, together with `a` or instead of it; a query link gives all its texts as separate texts of the corpus |
 | `b_paths` | `array[string]` | `[]` | Absolute paths to files with texts of the second corpus or links `ents://datasets/...`, up to 1000, together with `b` or instead of it |
-| `window` | `integer` | `null` | Window size in words, from 100 to 10,000; not given - at most 1000 and such that the shortest text splits into at least two windows |
+| `window` | `integer` | `null` | Window size in words, from 100 to 10,000; not given - at most 1000 and such that the shortest text splits into at least two windows, but at least 100 |
 | `whole_texts` | `boolean` | `false` | Compare whole texts, without windows; at least two texts per corpus are needed |
 | `top_n` | `integer` | `15` | Number of features with the largest difference, up to 200 |
 

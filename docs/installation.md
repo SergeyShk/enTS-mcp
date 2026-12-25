@@ -47,13 +47,7 @@ Then the client configuration names `ents-mcp` instead of `uvx ents-mcp`.
 
 ## Data
 
-Most groups and tools work right away. The `lexical` group and `keyness` against the language need the frequency dictionary that the package does not contain:
-
-| Data | Used by | Download | On disk |
-| :--- | :------ | :------- | :------ |
-| Frequency dictionary of Google Books Ngram | the `lexical` group, `keyness` without a reference text | 0.9 MB | 3 MB |
-
-One command downloads it:
+Most groups and tools work right away. The `lexical` group and `keyness` without a reference text need the frequency dictionary of Google Books Ngram, which the package does not contain: 0.9 MB to download, 3 MB on disk. One command downloads it:
 
 ```bash
 uvx ents-mcp download
@@ -69,7 +63,7 @@ The data are kept in the user data directory and survive server updates:
 | Linux | `~/.local/share/ents-mcp` |
 | Windows | `%LOCALAPPDATA%\ents-mcp` |
 
-The `ENTS_DATA_DIR` variable sets another directory by an absolute path, for example the one where the enTS library has already downloaded its data.
+The `ENTS_DATA_DIR` variable sets another directory by an absolute path, for example the one where the enTS library has already downloaded its data. The command `download` needs the same variable: `ENTS_DATA_DIR=<directory> uvx ents-mcp download`.
 
 ## Server over HTTP { #http }
 
@@ -110,9 +104,9 @@ ENTS_DATA_DIR=~/ents-data uvx ents-mcp download one_stop_english
 docker run -p 127.0.0.1:8000:8000 -v ~/ents-data/texts:/opt/ents-mcp/data/texts:ro ghcr.io/sergeyshk/ents-mcp
 ```
 
-The image accepts requests only to `localhost` and `127.0.0.1`; to reach it by the name or address of the machine, list them: `-e FASTMCP_HTTP_ALLOWED_HOSTS='["192.168.1.10"]'`. With a read-only file system (`--read-only`) the charts of `visualize` need a temporary directory: `--tmpfs /tmp`.
+The image accepts requests only to `localhost` and `127.0.0.1`; to reach it by the name or address of the machine, publish the port with `-p 8000:8000` and list them: `-e FASTMCP_HTTP_ALLOWED_HOSTS='["192.168.1.10"]'`. With a read-only file system (`--read-only`) the charts of `visualize` need a temporary directory: `--tmpfs /tmp`.
 
-The code of the server is under the MIT license, while the image also contains the frequency dictionary (CC BY 3.0) and the models of [enMorph](https://github.com/SergeyShk/enMorph) and [enSyntax](https://github.com/SergeyShk/enSyntax) (CC BY-SA 4.0).
+The code of the server is under the MIT license, while the image also contains the frequency dictionary (CC BY 3.0), the CMU Pronouncing Dictionary of enTS (BSD 2-Clause) and the models of [enMorph](https://github.com/SergeyShk/enMorph) and [enSyntax](https://github.com/SergeyShk/enSyntax) (CC BY-SA 4.0).
 
 ## Settings
 

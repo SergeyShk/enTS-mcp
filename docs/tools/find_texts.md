@@ -16,7 +16,7 @@ All of them have the filter `title` and the length filters `min_len` and `max_le
 
 The datasets are not part of the package or of the Docker image. How to download a dataset is described in [Data](../installation.md#data), how to mount it into the image in [Docker image](../installation.md#docker), and the [`ents://datasets`](../resources.md#resources) resource shows what is downloaded.
 
-Errors - [those common to the tools](index.md#errors), a dataset not downloaded, a filter the dataset does not have and a wrong filter value: the earliest year later than the latest one.
+Errors - [those common to the tools](index.md#errors), a dataset not downloaded, a filter the dataset does not have and a wrong filter value: the earliest year later than the latest one or the smallest length greater than the largest one.
 
 ## Links
 
