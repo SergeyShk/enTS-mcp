@@ -1,4 +1,6 @@
-from .inputs import is_link, local_path
+from pathlib import Path
+
+from .inputs import FILE_SCHEME, is_link
 
 READ_WARNINGS = (
     "First read the warnings in the responses of the tools: they say when the values are "
@@ -44,7 +46,7 @@ def is_source(argument: str) -> bool:
         argument (str): Argument of the prompt
 
     Returns:
-        bool: True for one line that is an absolute path («~» and file:// allowed) or a link
+        bool: True for one line that is an absolute path («~/» and file:// allowed) or a link
             ents://datasets/... (is_link)
 
     Example:
@@ -54,13 +56,9 @@ def is_source(argument: str) -> bool:
         (False, False)
     """
     line = argument.strip()
-    if is_link(line):
-        return True
-    try:
-        return "\n" not in line and local_path(line).is_absolute()
-    except RuntimeError:
-        # A line that starts with «~» and is not a path: ~ Chapter One ~
-        return False
+    # Not every line that starts with «~» is a path: ~ Chapter One ~
+    is_path = line.startswith(("~/", "~\\", FILE_SCHEME)) or Path(line).is_absolute()
+    return "\n" not in line and (is_link(line) or is_path)
 
 
 def source(text: str) -> str:

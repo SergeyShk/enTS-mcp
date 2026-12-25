@@ -116,6 +116,7 @@ def test_compare_one_text(arguments, given, missing, truncated):
     [
         "~/letters/letter.txt",
         "~/My letters/a letter.txt",
+        "file:///data/new%20letter.txt",
         "ents://datasets/one_stop_english/12",
         "ents://datasets/english_literature?author=Jane Austen",
     ],
