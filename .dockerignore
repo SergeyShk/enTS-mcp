@@ -1,0 +1,7 @@
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE.txt
+!ents_mcp
+ents_mcp/**/__pycache__

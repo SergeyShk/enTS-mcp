@@ -53,3 +53,19 @@ def test_wheel_contents(tmp_path):
         names = set(archive.namelist())
     assert "ents_mcp/py.typed" in names
     assert all(name.startswith(("ents_mcp/", "ents_mcp-")) for name in names)
+
+
+def test_dockerfile():
+    """The image is built by the uv of the lock file, from files its context has, and looks for the dictionary where it is downloaded"""
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    hooks = (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    (version,) = re.findall(r"uv-pre-commit\n\s+rev: (\S+)", hooks)
+    assert f"uv=={version}\n" in dockerfile
+    context = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    copied = " ".join(re.findall(r"^COPY (?!--from)(.+) \S+$", dockerfile, re.MULTILINE)).split()
+    assert sorted(f"!{name}" for name in copied) == sorted(
+        line for line in context if line.startswith("!")
+    )
+    assert all((ROOT / name).exists() for name in copied)
+    assert re.findall(r"ENTS_DATA_DIR=(\S+)", dockerfile) == ["/opt/ents-mcp/data"] * 2
+    assert "COPY --from=build /opt/ents-mcp/data /opt/ents-mcp/data\n" in dockerfile
