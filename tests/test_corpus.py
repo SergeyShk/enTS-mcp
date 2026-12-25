@@ -234,7 +234,10 @@ def test_query_lemma_of_form():
         "The leaves fell. Dry leaves lay on the ground. He leaves. They leave us, we leave them."
     )
     assert dispersion(leaves, words=["leaves"], parts=2)["words"][0]["word"] == "leaf"
-    assert collocations(leaves, node="leaves", side="left", min_freq=1)["warnings"] == []
+    leave = "He leaves home. She leaves too, and it leaves us. Dry leaves lay here."
+    pairs = collocations(leave, node="leaves", min_freq=1)["collocations"]
+    assert pairs
+    assert all("leave" in (pair["left"], pair["right"]) for pair in pairs)
     # One thought that is a noun does not take the word from the three that are verbs
     thought = "He thought of her. She thought it over, and they thought too. A thought came."
     found = dispersion(thought, words=["thought"], parts=2)["words"][0]
