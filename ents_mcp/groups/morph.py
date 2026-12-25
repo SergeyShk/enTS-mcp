@@ -14,8 +14,8 @@ ING_NOTE = (
 )
 # What the shares count, by the enTS documentation
 MARKER_NOTES = {
-    "p_modal": "can, could, may, might, must, ought, shall, should, will, would and their "
-    "contracted forms",
+    "p_modal": "can, could, may, might, must, shall, should, will, would and their contracted "
+    "forms",
     "p_gerund": ING_NOTE,
     "p_participle": ING_NOTE,
     "p_passive_participles": "was built",

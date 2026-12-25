@@ -33,10 +33,10 @@ def test_morph_group(seeds):
 
 def test_morph_shares_compare_lengths(seeds):
     """The share compares texts of different lengths, where the number of words misleads"""
-    whole = morph_group(Analysis(seeds))[0]["pos"]
-    start = morph_group(Analysis(" ".join(seeds.split()[:40])))[0]["pos"]
-    assert whole["value"]["Noun"] > start["value"]["Noun"]
-    assert whole["share"]["Noun"] != start["share"]["Noun"]
+    once = morph_group(Analysis(seeds))[0]["pos"]
+    twice = morph_group(Analysis(f"{seeds}\n{seeds}"))[0]["pos"]
+    assert twice["value"]["Noun"] == 2 * once["value"]["Noun"]
+    assert twice["share"] == once["share"]
 
 
 @pytest.mark.parametrize(

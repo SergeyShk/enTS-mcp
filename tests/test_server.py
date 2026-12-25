@@ -36,6 +36,8 @@ async def test_tools():
         assert tool.annotations.read_only_hint
         assert tool.annotations.idempotent_hint
         assert not tool.annotations.open_world_hint
+        # Claude Code cuts a longer description of a tool loaded upfront
+        assert len(tool.description) <= 4096
     tool = tools["analyze_text"]
     assert "required" not in tool.input_schema
     assert tool.description.startswith("Measure an English text")

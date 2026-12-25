@@ -53,6 +53,7 @@ def test_style_norm(text, interpretation):
     [
         ("The dog eats meat.", ["zipf_naturalness"]),
         ("Yes, yes, yes.", ["zipf_naturalness", "verbal_nouns"]),
+        ("John loves Mary.", ["zipf_naturalness", "verbal_nouns"]),
     ],
 )
 def test_style_undefined(text, undefined):

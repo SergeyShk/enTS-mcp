@@ -41,7 +41,7 @@ FOUND_NOTE = (
 )
 STYLE_REASONS = {
     "zipf_naturalness": "every word of the text occurs once or the text repeats one word",
-    "verbal_nouns": "the text has no nouns",
+    "verbal_nouns": "the text has no common nouns",
 }
 
 

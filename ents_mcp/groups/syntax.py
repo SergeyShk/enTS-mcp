@@ -90,7 +90,7 @@ SYNTAX_NOTES = {
 }
 TOP_FOUND = 20
 NO_LINKS_REASON = "the sentences of the text have no links between words"
-NO_VERBS_REASON = "the text has no verb forms"
+NO_VERBS_REASON = "the text has no verbs but auxiliaries and the copula be"
 NO_CLAUSES_REASON = "the text has no clauses"
 NO_T_UNITS_REASON = "the text has no T-units"
 ONE_SENT_REASON = (
@@ -102,7 +102,7 @@ SYNTAX_REASONS = {
     "max_dependency_distance": NO_LINKS_REASON,
     "p_adjacent_dependencies": NO_LINKS_REASON,
     "words_before_root": "the roots of the sentences of the text are not words",
-    "verb_valency": "the text has no finite verbs",
+    "verb_valency": "the text has no finite verbs but auxiliaries and the copula be",
     "mean_coordination_chain_len": "the text has no coordination chains",
     "mean_clause_len": NO_CLAUSES_REASON,
     "mean_t_unit_len": NO_T_UNITS_REASON,

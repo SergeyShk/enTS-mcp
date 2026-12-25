@@ -85,6 +85,11 @@ def test_syntax_undefined():
         "Undefined on this text: pos_edit_distance, syntax_similarity - the similarity is "
         "computed over pairs of adjacent sentences, and the text has one sentence"
     ]
+    _, warnings = syntax_group(Analysis("She is a doctor."))
+    assert (
+        "Undefined on this text: p_passive, noun_verb_ratio - the text has no verbs but "
+        "auxiliaries and the copula be" in warnings
+    )
     _, warnings = syntax_group(Analysis("Rain."))
     assert warnings[0] == (
         "Undefined on this text: mean_dependency_distance, std_dependency_distance, "

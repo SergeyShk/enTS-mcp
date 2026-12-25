@@ -28,7 +28,9 @@ COHESION_NOTES = {
     "in the next paragraph",
     "p_pronouns": "pronouns, the possessive ones (my) and the demonstrative determiners (this "
     "book) included, among the words",
-    "p_demonstratives": "this, that, these, those, here, there, now and then among the words",
+    "p_demonstratives": "this, that, these, those, here, there, now and then among the words, "
+    "without the linking that (I know that he left, the man that came) and the there of there "
+    "is",
     "p_given": "share of the content words whose lemma was used before in the text; grows with "
     "the length of the text",
     "tense_repetition": "share of the pairs of adjacent sentences with the same dominant tense: "
@@ -39,10 +41,10 @@ COHESION_NOTES = {
 }
 CONNECTOR_NOTES = {
     "connectors": "conjunctions and linking phrases of the dictionary of enTS (because, "
-    "however, for example), found by the rules of their context; and counts in every "
-    "coordination, of phrases too",
+    "however, for example), found by the rules of their context; the word and counts in every "
+    "coordination, of phrases too (bread and butter)",
     "connectors_inter": "at the start of a sentence (However, As a result, But, Because), "
-    "besides the subordinators whose clause or phrase belongs to the same sentence (When he "
+    "except the subordinators whose clause or phrase belongs to the same sentence (When he "
     "came, Despite the rain)",
     "connectors_intra": "all the others - inside a sentence (he, however, left) and the "
     "subordinators at its start (When he came)",
@@ -67,7 +69,6 @@ ONE_PARAGRAPH_REASON = (
     "has one paragraph (a paragraph is {paragraph}; a paragraph without content words, such "
     "as the number of a chapter, joins its neighbour)"
 )
-# A paragraph of the cohesion: a line of the text or, with blank_lines, a part between blank lines
 PARAGRAPHS = {False: "a line of the text", True: "a part of the text between blank lines"}
 OVERLAP_ITEMS = {
     "noun": "nouns",

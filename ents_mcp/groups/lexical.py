@@ -32,7 +32,8 @@ LEXICAL_NOTES = {
     "p_top5000": BAND_NOTE.format(top="5000"),
     "p_top10000": BAND_NOTE.format(top="10,000"),
     "p_beyond_top10000": "the rest of the words, the words out of the list included (most "
-    "names of people and places among them), from 0 to 1",
+    "names of people and places among them), from 0 to 1; these shares leave out the "
+    "abbreviations and the words of one or two letters that are not in the list",
     "lexical_density": f"share of the {CONTENT_WORDS} among the words, from 0 to 1; "
     "auxiliaries and demonstratives are not content words",
     "p_proper_nouns": "names of people, places and organizations and the titles before them "
