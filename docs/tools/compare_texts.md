@@ -117,7 +117,7 @@ The opening and the portrait of a hero in *Pride and Prejudice* (A) and in *A Ch
 | `n_windows` | `object` | Number of windows in A and B |
 | `n_texts` | `object` | Number of texts in A and B |
 | `features` | `array[object]` | Features by descending absolute Cliff's delta, the significant (`p_holm` < 0.05) first, with equal deltas by the relative difference of medians, with the fields below |
-| `warnings` | `array[string]` | A corpus is not in English, the texts of the corpora differ in length, texts or their remainders are left out of the comparison, a corpus has one text, no difference is significant, features with the same Cliff's delta as the last one shown are beyond `top_n` |
+| `warnings` | `array[string]` | A corpus is not in English, the texts of the corpora differ in length, texts or their remainders are left out of the comparison, a corpus has one text, no difference is significant, a corpus has too few windows for a reliable significance, features with the same Cliff's delta as the last one shown are beyond `top_n` |
 
 | Feature field | Description |
 | :------------ | :---------- |

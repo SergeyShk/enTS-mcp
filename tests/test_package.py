@@ -25,6 +25,13 @@ def test_version():
     assert ents_mcp.__version__ != "0.0.0"
 
 
+@pytest.mark.parametrize("page", ["README.md", "docs/index.md"])
+def test_release_state(page):
+    """A released version does not call itself a version in development"""
+    text = (ROOT / page).read_text(encoding="utf-8")
+    assert ".dev" in PROJECT["version"] or "in development" not in text.lower()
+
+
 def test_metadata():
     assert "English texts" in ents_mcp.__description__
     assert "__version__" in ents_mcp.__all__

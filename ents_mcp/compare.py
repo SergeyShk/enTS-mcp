@@ -1,11 +1,11 @@
 from functools import partial
-from math import ceil
+from math import ceil, comb
 from typing import Annotated, Any, Literal
 
 from fastmcp.exceptions import ToolError
 from pydantic import Field
 
-from .analysis import clean, plural
+from .analysis import SIGNIFICANCE, clean, plural
 from .corpus import sentence_words
 from .data import FREQ_DICT_TITLE, freq_dict, missing_warning
 from .errors import ents_errors
@@ -62,12 +62,13 @@ COMPARISON_FIELDS = {
     "cliff_delta": "cliff_delta",
     "p_holm": "p_holm",
 }
-SIGNIFICANCE = 0.05
 MAX_TEXTS = 1000
 AUTO_WINDOW = 1000
 MIN_WINDOW = 100
 # The texts of corpora whose mean lengths differ more are compared unfairly
 WINDOW_RATIO = 1.25
+# On fewer windows the test of enTS, a normal approximation with ties, finds differences of one kind of texts
+FEW_WINDOWS = 5
 LOST_SHARE = 0.1
 
 
@@ -128,7 +129,7 @@ def keyness(
 ) -> dict[str, Any]:
     """Find the keywords of a text - words significantly more (or less) frequent in it than in a reference.
 
-    Use it to see how the vocabulary of a text differs from the language at large (the default reference is the frequency dictionary, downloaded by the command ents-mcp download) or from another text (reference or reference_path). Against the dictionary the words of the text are read in the context of their sentences and compared by the lemmas of the dictionary: a contraction is two words (don't - do, not), the possessive 's is a word as well; a proper noun goes by the lemma of its form taken alone, under which the dictionary counts the proper nouns too, so a name that is also a form of another word appears as that word's lemma (Adams - adam, Woods - wood). Numbers in figures, initials and single words with a digit or a hyphen (16th, e-mail; well-known is two words) are left out: to find such terms compare with a reference text. A word outside the dictionary gets its smallest frequency, so names, terms and typos get into the keywords. The dictionary describes books of every kind, so the words of narration and of news (she, say) stand out in stories and articles. Against a text the words are compared in lower case, the lemmas by enMorph in the context of the sentence, as in collocations; with n from 2 - phrases of n consecutive words, which do not run across the end of a sentence nor the boundary of the texts of a query link ents://datasets/...?<filters>.
+    Use it to see how the vocabulary of a text differs from the language at large (the default reference is the frequency dictionary, downloaded by the command ents-mcp download) or from another text (reference or reference_path). Against the dictionary the words of the text are read in the context of their sentences and compared by the lemmas of the dictionary: a contraction is two words (don't - do, not), the possessive 's is a word as well; a proper noun goes by the lemma of its form taken alone, under which the dictionary counts the proper nouns too, so a name that is also a form of another word appears as that word's lemma (Adams - adam, Woods - wood), and a word in capitals goes by the same word in lower case (US is counted with us, under we). Numbers in figures, initials and single words with a digit or a hyphen (16th, e-mail; well-known is two words) are left out: to find such terms compare with a reference text. A word outside the dictionary gets its smallest frequency, so names, terms and typos get into the keywords, and so do British spellings (colour, organise), rare in American books. The dictionary describes books of every kind, so the words of narration and of news (she, say) stand out in stories and articles. Against a text the words are compared in lower case, the lemmas by enMorph in the context of the sentence, as in collocations; with n from 2 - phrases of n consecutive words, which do not run across the end of a sentence nor the boundary of the texts of a query link ents://datasets/...?<filters>.
 
     The result has "n_words" - the number of words of the text compared with the reference, "reference" - the reference, "measure" - the measure of the sorting and how to read it, and "keywords" - the words by decreasing measure: the frequency in the text "freq_target" and in the reference "freq_reference", the same per million words (with n from 2 - phrases) "ipm_target" and "ipm_reference", the log-likelihood "g2" (the significance, negative - the word is more frequent in the reference) with its p-value "p_value", Log Ratio "log_ratio" (the effect size; with a zero frequency in the reference - an estimate with the correction 0.5, can be below 0) and the value of the measure "score". p_value is not corrected for the number of words tested: p < 0.0001 (g2 from 15.13) is more reliable. The key "warnings" lists the warnings: a text not in English, no keywords, keywords with p_value of 0.05 or more.
     """
@@ -143,6 +144,11 @@ def keyness(
     target: Any
     source: Any
     if reference is None and reference_path is None:
+        if n > 1:
+            raise ToolError(
+                "Phrases (n from 2) are compared only with a reference text: pass reference or "
+                "reference_path"
+            )
         source = freq_dict()
         if source.filepath is None:
             raise ToolError(
@@ -368,7 +374,7 @@ def compare_texts(
 
     Features by prefix: basic_ - shares of long, complex, simple, mono- and polysyllabic words, of letters, spaces and marks, letters and syllables per word; readability_ - the readability formulas, the shares of unfamiliar words and the consensus grade; diversity_ - measures of lexical diversity; morph_ - shares of the parts of speech and of the features of one value among all the words (morph_pos_NOUN, morph_polarity_Neg), of the values of the other features among the words that carry them (morph_tense_Past), of the modal verbs, passive participles, forms of be, contracted forms (morph_p_contracted) and adverbs in -ly; sents_ - the mean length of a sentence in words, its standard deviation, coefficient of variation and the autocorrelation of adjacent lengths; punct_ - the marks by type per 1000 words; cohesion_ - the cohesion statistics: repetitions between sentences, pronouns, givenness, repetition of tense and aspect, connectors per 1000 words; syntax_ - the statistics of the group syntax: dependency lengths, tree shape, clauses and the indices of L2SCA, chains, noun strings, participial and gerund clauses, the passive, phrasal verbs, word order, similarity of adjacent sentences.
 
-    The result has "window" - the size of a window (null - the whole texts), "n_windows" and "n_texts" - the number of windows and texts in A and B, and "features" - the features by decreasing absolute Cliff's delta, the significant (p_holm < 0.05) first, with equal delta by the relative difference of the medians: the means over the windows "mean_a" and "mean_b", the difference of the medians A - B "median_diff" with its 95% bootstrap interval "ci_low" - "ci_high", Cliff's delta "cliff_delta" (from -1 to 1: the share of the pairs of windows where A is greater minus the share where it is smaller; in absolute value from 0.147 - a small, from 0.33 - a medium, from 0.474 - a large effect, Romano et al. 2006) and the p-value of the Mann-Whitney U test with Holm's correction for the number of features "p_holm". The windows of one text are not independent: p_holm takes them as independent and is too small when a corpus has few texts, while the bootstrap interval takes whole texts and is undefined with one text in a corpus. The key "warnings" lists the warnings: a corpus not in English, texts of the corpora of different length with whole_texts, texts or their rests left out of the comparison, one text in a corpus, no significant difference.
+    The result has "window" - the size of a window (null - the whole texts), "n_windows" and "n_texts" - the number of windows and texts in A and B, and "features" - the features by decreasing absolute Cliff's delta, the significant (p_holm < 0.05) first, with equal delta by the relative difference of the medians: the means over the windows "mean_a" and "mean_b", the difference of the medians A - B "median_diff" with its 95% bootstrap interval "ci_low" - "ci_high", Cliff's delta "cliff_delta" (from -1 to 1: the share of the pairs of windows where A is greater minus the share where it is smaller; in absolute value from 0.147 - a small, from 0.33 - a medium, from 0.474 - a large effect, Romano et al. 2006) and the p-value of the Mann-Whitney U test with Holm's correction for the number of features "p_holm". The windows of one text are not independent: p_holm takes them as independent and is too small when a corpus has few texts, while the bootstrap interval takes whole texts and is undefined with one text in a corpus. The key "warnings" lists the warnings: a corpus not in English, texts of the corpora of different length with whole_texts, texts or their rests left out of the comparison, one text in a corpus, too few windows, no significant difference.
     """
     load_corpus("compare")
     from ents.corpus import compare_corpora, split_windows
@@ -441,14 +447,25 @@ def compare_texts(
                 "medians is undefined, and p_holm takes the windows of one text as independent "
                 "and is too small; the differences may be features of the text, not of the corpus"
             )
+    more = {None: "more texts", MIN_WINDOW: "more text"}.get(size, "more text or a smaller window")
+    in_corpora = f"windows in A: {n_windows['a']}, in B: {n_windows['b']}"
     if not (table["p_holm"] < SIGNIFICANCE).any():
-        more = {None: "more texts", MIN_WINDOW: "more text"}.get(
-            size, "more text or a smaller window"
-        )
+        # The smallest p of the test: all the windows of A above all those of B
+        smallest = 2 / comb(sum(n_windows.values()), n_windows["a"]) * len(table)
         warnings.append(
             f"No difference is significant after Holm's correction (p_holm < {SIGNIFICANCE}): "
-            f"windows in A: {n_windows['a']}, in B: {n_windows['b']}. It needs {more}; Cliff's "
-            "delta on so few windows is a rough estimate"
+            f"{in_corpora}. "
+            + (
+                f"It needs {more}; Cliff's delta on so few windows is a rough estimate"
+                if smallest >= SIGNIFICANCE
+                else "The differences of the corpora are within chance"
+            )
+        )
+    elif min(n_windows.values()) < FEW_WINDOWS:
+        warnings.append(
+            f"The significance is unreliable, {in_corpora}: with fewer than {FEW_WINDOWS} in a "
+            "corpus p_holm is too small, and a feature that differs by chance may come as "
+            f"significant. It needs {more}"
         )
     scale = table[["mean_A", "mean_B"]].abs().max(axis=1)
     # The order of enTS - the significant first, by absolute delta within; with equal delta - medians
@@ -465,7 +482,7 @@ def compare_texts(
     hidden = int(
         ((rest["delta"] == last["delta"]) & (rest["significant"] == last["significant"])).sum()
     )
-    if hidden:
+    if hidden and last["delta"]:
         warnings.append(
             f"Beyond top_n there are {plural(hidden, 'more feature')} with the same absolute "
             f"Cliff's delta {clean(float(last['delta']))}: with equal delta the features are ordered by "

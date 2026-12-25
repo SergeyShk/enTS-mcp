@@ -1,4 +1,5 @@
 import importlib
+import re
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,6 +19,14 @@ PATH = (
 )
 DATASET_SCHEME = "ents://datasets/"
 FILE_SCHEME = "file://"
+PAGE_SCHEMES = ("http://", "https://")
+# One line from the root or the home directory to an extension
+FILE_PATH = re.compile(r"(?:~?/|file://|[A-Za-z]:\\)\S.*\.\w{2,5}")
+# The files of a text with markup that are read as UTF-8
+MARKUP_FILES = {
+    "an RTF": re.compile(r"\s*\{\\rtf"),
+    "an HTML": re.compile(r"\s*(?:<\?xml[^>]*>\s*)?<(?:!doctype\s+html|html)\b", re.IGNORECASE),
+}
 LINK_PARAMETERS = {"Reference": "reference_path", "Corpus A": "a_paths", "Corpus B": "b_paths"}
 
 
@@ -184,12 +193,17 @@ def prepare_text(text: str, label: str = "Text", check: bool = True) -> str:
         str: Normalized text (normalize)
 
     Raises:
-        ToolError: If the text is a link to a dataset, has lone UTF-16 surrogates or is
-            longer than the limit
+        ToolError: If the text is a link to a dataset or a path to a file, has lone UTF-16
+            surrogates or is longer than the limit
     """
     if is_link(text):
         raise ToolError(
             f"{label}: {text.strip()} is a link to a dataset, not a text: pass it in "
+            f"{LINK_PARAMETERS.get(label, 'path')}"
+        )
+    if FILE_PATH.fullmatch(text.strip()):
+        raise ToolError(
+            f"{label}: {text.strip()} is a path to a file, not a text: pass it in "
             f"{LINK_PARAMETERS.get(label, 'path')}"
         )
     try:
@@ -254,13 +268,19 @@ def read_file(path: str, label: str = "Text") -> str:
         str: Content of the file
 
     Raises:
-        ToolError: If the path is relative, the file is outside the allowed
-            directory, cannot be read, is longer than the limit or is not UTF-8
+        ToolError: If the path is relative or an address of a page, the file is outside the
+            allowed directory, cannot be read, is longer than the limit, is empty or is not
+            plain text in UTF-8
     """
     if path.startswith(DATASET_SCHEME):
         from .datasets import dataset_text
 
         return dataset_text(path, label)
+    if path.lower().startswith(PAGE_SCHEMES):
+        raise ToolError(
+            f"{label}: {path} is an address of a page, and the server reads only files of its "
+            "machine: pass the text of the page as an argument"
+        )
     settings = Settings.from_env()
     if settings.files_dir is None and _files_restricted:
         raise ToolError(
@@ -286,15 +306,24 @@ def read_file(path: str, label: str = "Text") -> str:
                 f"with a limit of {limit} characters); the limit is set by the variable "
                 "ENTS_MCP_MAX_TEXT_LENGTH"
             )
-        return file.read_text(encoding="utf-8")
+        content = file.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError:
         raise ToolError(
             f"{label}: the file {path} is not a UTF-8 text file (a Word or PDF document, or "
             "another encoding such as Windows-1252): save it as plain text in UTF-8 or pass "
-            "the text in text"
+            "the text as an argument"
         ) from None
     except OSError as error:
         raise ToolError(f"{label}: cannot read the file {path} - {error.strerror}") from None
+    for kind, start in MARKUP_FILES.items():
+        if start.match(content):
+            raise ToolError(
+                f"{label}: the file {path} is {kind} document, and its markup would be counted as "
+                "words: save it as plain text in UTF-8 or pass the text as an argument"
+            )
+    if not content.strip():
+        raise ToolError(f"{label}: the file {path} is empty")
+    return content
 
 
 def read_texts(path: str, label: str = "Text") -> list[str]:
@@ -334,7 +363,7 @@ def read_sources(text: str, path: str | None, label: str = "Text") -> list[Sourc
     Raises:
         ToolError: If the text does not pass the checks of read_source and dataset_sources
     """
-    if path is not None and path.startswith(DATASET_SCHEME) and not text:
+    if path and path.startswith(DATASET_SCHEME) and not text:
         from .datasets import dataset_sources
 
         return [
@@ -360,9 +389,9 @@ def read_source(text: str, path: str | None, label: str = "Text") -> str:
         ToolError: If both the text and the file are given, or neither, or the
             text does not pass the checks of prepare_text and read_file
     """
-    if path is not None and text:
+    if path and text:
         raise ToolError(f"{label}: give either the text or the path to a file, not both")
-    if path is not None:
+    if path:
         text = read_file(path, label)
     elif not text:
         raise ToolError(f"{label} is not given: pass a text or a path to a file")

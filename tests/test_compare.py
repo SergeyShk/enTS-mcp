@@ -106,7 +106,9 @@ def test_keyness_ngrams_sentences():
 
 
 def test_keyness_ngrams_dictionary(dicts):
-    with pytest.raises(ToolError, match=r"^The frequency dictionary holds words: the n-grams"):
+    with pytest.raises(
+        ToolError, match=r"^Phrases \(n from 2\) are compared only with a reference"
+    ):
         keyness(REFERENCE, n=2)
 
 
@@ -253,7 +255,29 @@ def test_compare_texts_single_texts(seeds):
         "Corpus A has one text: the interval of the difference of the medians is undefined"
     )
     assert not_significant.startswith("No difference is significant after Holm's correction")
-    assert "windows in A: 2, in B: 2" in not_significant
+    assert "windows in A: 2, in B: 2. It needs more text" in not_significant
+
+
+def test_compare_texts_equal(seeds):
+    """Enough windows and no difference: the corpora do not differ, more text is not needed"""
+    result = compare_texts([seeds * 5], [seeds * 5], window=100)
+    assert result["n_windows"] == {"a": 13, "b": 13}
+    assert {item["cliff_delta"] for item in result["features"]} == {0.0}
+    assert result["warnings"][-1].endswith(
+        "windows in A: 13, in B: 13. The differences of the corpora are within chance"
+    )
+
+
+@pytest.mark.parametrize(("n_windows", "expected"), [(4, 1), (5, 0)])
+def test_compare_texts_few_windows(seeds, monkeypatch, n_windows, expected):
+    """A significant difference of a corpus of fewer than 5 windows gets a warning"""
+    row = dict.fromkeys(COMPARISON_FIELDS.values(), 1.0) | {"p_holm": 0.01}
+    table = pd.DataFrame(row | {"n_texts_A": 2, "n_texts_B": 2}, index=["feature"])
+    monkeypatch.setattr(ents.corpus, "compare_corpora", lambda *args, **kwargs: table)
+    warnings = compare_texts([seeds] * n_windows, [seeds] * 60, whole_texts=True)["warnings"]
+    found = [item for item in warnings if item.startswith("The significance is unreliable")]
+    assert len(found) == expected
+    assert all(f"windows in A: {n_windows}, in B: 60" in item for item in found)
 
 
 def test_compare_texts_lost_rests(seeds):

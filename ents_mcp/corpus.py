@@ -1,3 +1,4 @@
+import unicodedata
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from itertools import chain
@@ -8,7 +9,7 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal
 from fastmcp.exceptions import ToolError
 from pydantic import Field
 
-from .analysis import RESPONSE_BUDGET, clean, within_budget
+from .analysis import RESPONSE_BUDGET, SIGNIFICANCE, clean, within_budget
 from .errors import ents_errors
 from .inputs import PATH, TEXT, load_corpus, read_sources
 from .language import language_warnings, morph_analyzer
@@ -29,7 +30,8 @@ COLLOCATION_MEASURES = {
     "dice": "Dice coefficient: from 0 to 1, independent of the size of the text; a pair that "
     "always stands side by side gets {adjacent}, 1 - a pair found at every distance in the "
     "window",
-    "log_likelihood": "log-likelihood G² (Dunning 1993)",
+    "log_likelihood": "log-likelihood G² (Dunning 1993): the significance of the link, negative - "
+    "the words occur together less often than by chance; critical values: {critical}",
     "npmi": "normalized pointwise mutual information NPMI (Bouma 2009): from -1 to 1; 1 - the "
     "words occur only together and at every distance in the window, with window above 1 a "
     "pair that always stands side by side gets less than 1",
@@ -38,6 +40,13 @@ COLLOCATION_MEASURES = {
 }
 # The ending of the dog's, a word of its own in Universal Dependencies
 POSSESSIVE = ("PART", "'s")
+# The curly apostrophe, the soft hyphen and the ligatures of a text copied from PDF
+TYPESET = str.maketrans(
+    {"’": "'", "\u00ad": None, "ﬀ": "ff", "ﬁ": "fi", "ﬂ": "fl", "ﬃ": "ffi", "ﬄ": "ffl"}
+)
+# The share of the other lemmas of a form a query says about
+OTHER_LEMMAS = 0.05
+FORM_TIP = "; lemmatize=false counts the form"
 KWIC_LIMIT = 500
 DISPERSION_FIELDS = (
     "dp",
@@ -59,8 +68,8 @@ def read_words(text: str, lemmatize: bool) -> list[list[tuple[str, str]]]:
         context of the sentence (he leaves - leave, the leaves - leaf), and a
         contraction is the lemmas of its words, as kwic of enTS finds it with
         by_lemma (don't - do, not), a possessive - of its noun (the dog's - dog).
-        The curly apostrophe is the straight one, and the period of an
-        abbreviation is dropped, as kwic of enTS does: Mr. and Mr are one word
+        The marks of typesetting (don’t, ﬁrst) and the period of an abbreviation
+        are dropped, as kwic of enTS does: Mr. and Mr are one word
 
     Arguments:
         text (str): Text
@@ -98,8 +107,8 @@ def read_words(text: str, lemmatize: bool) -> list[list[tuple[str, str]]]:
 
 
 def spelling(form: str) -> str:
-    """A form without the period of an abbreviation and with the straight apostrophe"""
-    return form.removesuffix(".").replace("’", "'")
+    """A form without the period of an abbreviation and the marks of typesetting"""
+    return unicodedata.normalize("NFC", form).removesuffix(".").translate(TYPESET)
 
 
 def sentence_words(text: str, lemmatize: bool) -> list[tuple[str, ...]]:
@@ -192,6 +201,44 @@ def one_word(
     return max(known, key=known.__getitem__)
 
 
+def lemma_warnings(
+    words: Iterable[str], lemmas: Mapping[str, Counter[str]], tip: str = ""
+) -> list[str]:
+    """
+    Warnings about the words of a query whose form has several lemmas in the text
+
+    Description:
+        A word of a query goes by one lemma (one_word), and the occurrences of its
+        form with another lemma are not counted: people - person
+
+    Arguments:
+        words (Iterable[str]): Words passed to a tool
+        lemmas (Mapping[str, Counter[str]]): Lemmas of the forms of the text (form_lemmas)
+        tip (str): Advice with its separator
+
+    Returns:
+        list[str]: Warnings about the words with 5% of the occurrences or more left out
+
+    Example:
+        >>> lemma_warnings(["people"], {"people": Counter(people=128, person=31)})
+        ['people: 128 of the 159 occurrences of the form have the lemma people and are counted, the others are read as person (31)']
+    """
+    warnings = []
+    for word in dict.fromkeys(words):
+        counts: Counter[str] = Counter()
+        for item, count in lemmas.get(form_key(spelling(word.strip())), {}).items():
+            counts[item.lower()] += count
+        (lemma, counted), *others = counts.most_common() or [("", 0)]
+        if counts.total() - counted < max(1, OTHER_LEMMAS * counts.total()):
+            continue
+        rest = ", ".join(f"{item} ({count})" for item, count in others)
+        warnings.append(
+            f"{word}: {counted} of the {counts.total()} occurrences of the form have the lemma "
+            f"{lemma} and are counted, the others are read as {rest}{tip}"
+        )
+    return warnings
+
+
 def dispersion_warnings(found: Sequence["Dispersion"], parts: int, tip: str = "") -> list[str]:
     """
     Warnings about the words whose measures of dispersion say nothing
@@ -236,7 +283,7 @@ def kwic(
 ) -> dict[str, Any]:
     """Find every occurrence of a word or a phrase in a text with its context (KWIC concordance).
 
-    Use it to see how a word is used in the text and to quote it exactly. Words are compared ignoring case; a contraction is one word (do does not find don't); with by_lemma - by the lemmas of enMorph in the context of the sentence, a contraction by the lemma of any of its words (be finds it's, not finds don't), and a word of the query by any lemma of its usual analyses: leaves finds the forms of both leave and leaf. A phrase does not run across the end of a sentence, and a contraction is one word in it too: with by_lemma do not know does not find don't know, don't know does. The texts of a query link ents://datasets/...?<filters> are searched one by one: the context does not run into the next text.
+    Use it to see how a word is used in the text and to quote it word for word (a line break comes as a space). Words are compared ignoring case; a contraction is one word (do does not find don't); with by_lemma - by the lemmas of enMorph in the context of the sentence, a contraction by the lemma of any of its words (be finds it's, not finds don't), and a word of the query by any lemma of its usual analyses: leaves finds the forms of both leave and leaf. A phrase does not run across the end of a sentence, and a contraction is one word in it too: with by_lemma do not know does not find don't know, don't know does. The texts of a query link ents://datasets/...?<filters> are searched one by one: the context does not run into the next text.
 
     The result has "n_matches" - the number of occurrences, and "matches" - the lines in the order of the text: the left context "left", the occurrence "keyword" as written in the text and the right context "right"; a line of a query link with several texts also has the link "path" and the title "title" of its text. The lines are limited by the parameter limit and by about 40 thousand characters of the response in all. The key "warnings" lists the warnings: a text not in English, not all occurrences shown.
     """
@@ -322,9 +369,10 @@ def collocations(
 
     Use it for set phrases, terminology and the company of a word (the parameter node; side - only the words before or after it). A pair is ordered: the right word stands at most window words after the left one. The lemmas are those of enMorph in the context of the sentence, as kwic finds them with by_lemma: a contraction is the lemmas of its words (don't - do, not), a possessive is its noun (the dog's - dog), and node goes by the lemma its form has most often in the text. With lemmatize=false a contraction is one word. The texts of a query link ents://datasets/...?<filters> are read separately: a pair is not made of the words of two texts.
 
-    The result has "n_words" - the number of words of the text, "measure" - the measure and how to read it, and "collocations" - the pairs by decreasing measure: the left word "left", the right word "right", their frequencies "freq_left" and "freq_right", the frequency of the pair "freq_pair" and the value of the measure "score". freq_pair is the number of pairs of positions where the right word stands in the window after the left one: a word repeated in the window gives several pairs, so freq_pair can exceed the frequency of a word, and such a pair is a repetition, not a set phrase. The key "warnings" lists the warnings: a text not in English, the word node is not in the text, no pairs of such frequency.
+    The result has "n_words" - the number of words of the text, "measure" - the measure and how to read it, and "collocations" - the pairs by decreasing measure: the left word "left", the right word "right", their frequencies "freq_left" and "freq_right", the frequency of the pair "freq_pair" and the value of the measure "score". freq_pair is the number of pairs of positions where the right word stands in the window after the left one: a word repeated in the window gives several pairs, so freq_pair can exceed the frequency of a word, and such a pair is a repetition, not a set phrase. The key "warnings" lists the warnings: a text not in English, the word node is not in the text or has several lemmas there, no pairs of such frequency, pairs that may be chance (log_likelihood).
     """
     load_corpus("collocations")
+    from anyts.constants import G2_CRITICAL_VALUES
     from ents.corpus import collocations as ents_collocations
 
     sources = read_sources(text, path)
@@ -334,7 +382,10 @@ def collocations(
         by_text = [[word.lower() for _, word in pairs] for pairs in texts]
         node_word = None
         if node is not None:
-            node_word = one_word(node, lemmatize, form_lemmas(chain.from_iterable(texts)))
+            lemmas = form_lemmas(chain.from_iterable(texts))
+            node_word = one_word(node, lemmatize, lemmas)
+            if lemmatize:
+                warnings += lemma_warnings([node], lemmas, FORM_TIP)
         found = ents_collocations(
             by_text,
             window=window,
@@ -353,8 +404,20 @@ def collocations(
             f"No pairs occur together {min_freq} times or more at a distance of up to {window} "
             "words: decrease min_freq or increase window"
         )
+    if measure == "log_likelihood":
+        chance = sum(abs(pair.score) < G2_CRITICAL_VALUES[SIGNIFICANCE] for pair in found)
+        if chance:
+            warnings.append(
+                f"Pairs that may occur together by chance (|G²| below "
+                f"{G2_CRITICAL_VALUES[SIGNIFICANCE]}): {chance} of {len(found)}; a longer text "
+                "gives more reliable collocations"
+            )
     description = COLLOCATION_MEASURES[measure].format(
-        logdice_max=f"{14 - log2(window):.1f}", adjacent=f"{1 / window:.2g}"
+        logdice_max=f"{14 - log2(window):.1f}",
+        adjacent=f"{1 / window:.2g}",
+        critical=", ".join(
+            f"{value} - p < {level}" for level, value in G2_CRITICAL_VALUES.items()
+        ),
     )
     return {
         "n_words": len(words),
@@ -412,7 +475,7 @@ def dispersion(
     - carroll_d2: Carroll's D2 by the entropy of the distribution; 1 - even, 0 - in one part.
     - rosengren_s: Rosengren's S; 1 - proportional, about 1/n_parts - in one part.
     - kl_divergence: Kullback-Leibler divergence in bits; 0 - proportional, grows with concentration.
-    A word absent from the text has the frequency 0 and the measures null. A word less frequent than n_parts cannot get into every part, and its measures show concentration even with the most even spread. The key "warnings" lists the warnings: a text not in English, words absent from the text, words less frequent than the number of parts.
+    A word absent from the text has the frequency 0 and the measures null. A word less frequent than n_parts cannot get into every part, and its measures show concentration even with the most even spread. The key "warnings" lists the warnings: a text not in English, words absent from the text, words of several lemmas, words less frequent than the number of parts.
     """
     load_corpus("dispersion")
     from ents.corpus import dispersion as ents_dispersion
@@ -430,6 +493,8 @@ def dispersion(
             by_word = {item.word: item for item in table}
             lemmas = form_lemmas(chain.from_iterable(texts))
             targets = dict.fromkeys(one_word(word, lemmatize, lemmas) for word in words)
+            if lemmatize:
+                warnings += lemma_warnings(words, lemmas, FORM_TIP)
             found = [
                 by_word.get(target) or ents_dispersion(sequence, parts=sizes, word=target)[0]
                 for target in targets

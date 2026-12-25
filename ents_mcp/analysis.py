@@ -13,6 +13,7 @@ NormsGenre = Literal["fiction", "informational"]
 GroupResult = tuple[dict[str, Any], list[str]]
 
 SIGNIFICANT_DIGITS = 4
+SIGNIFICANCE = 0.05
 # The groups readability, unadapted_readability, lexical and verse do not count numbers as words
 NO_WORDS_WARNING = "The group {group} is not computed: the text has no words, and numbers are not counted as words"
 UNDEFINED_PREFIX = "Undefined on this text: "

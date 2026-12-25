@@ -2,6 +2,7 @@ import inspect
 import os
 import re
 from collections import Counter
+from difflib import get_close_matches
 from functools import lru_cache
 from itertools import accumulate, chain
 from pathlib import Path
@@ -63,7 +64,12 @@ LINK_NUMBERS = ("part", "limit")
 QUERY_ESCAPES = str.maketrans({"%": "%25", "&": "%26", "=": "%3D", "#": "%23", "+": "%2B"})
 HIDDEN_FIELDS = ("text", "file", "id")
 MIN_HINT_WORD = 3
-HINT_AUTHORS = 30
+HINT_NAMES = 30
+HINT_STOPWORDS = ("the", "and")
+# The smallest similarity of a misspelled word (Shakespear)
+CLOSE_WORD = 0.8
+# enTS looks for a part of the name, and us is a part of Australia
+COUNTRIES = dict.fromkeys(("us", "usa", "u.s.", "america"), "United States")
 WORD = re.compile(r"\w+")
 # Between the texts of a query read as one text
 SEPARATOR = "\n\n"
@@ -237,6 +243,9 @@ def find_records(name: str, filters: dict[str, Any]) -> list[int]:
         raise ToolError(
             f"The dataset {name} has no filters {', '.join(unknown)}; it has: {', '.join(allowed)}"
         )
+    if "country" in filters:
+        country = str(filters["country"])
+        filters = filters | {"country": COUNTRIES.get(country.strip().lower(), country)}
     index = {record["id"]: number for number, record in enumerate(dataset_records(name))}
     with ents_errors():
         return [index[record["id"]] for record in open_dataset(name).get_records(**filters)]
@@ -244,7 +253,7 @@ def find_records(name: str, filters: dict[str, Any]) -> list[int]:
 
 def empty_hints(name: str, filters: dict[str, Any]) -> list[str]:
     """
-    Hints to an empty result: the authors with the words of the author of the query, the
+    Hints to an empty result: the authors and the titles with the words of the query, the
     countries and the tags of the dataset
 
     Arguments:
@@ -256,7 +265,9 @@ def empty_hints(name: str, filters: dict[str, Any]) -> list[str]:
     """
     hints = []
     if "author" in filters:
-        hints.append(author_hint(name, str(filters["author"])))
+        hints.append(words_hint(name, "author", str(filters["author"])))
+    if "title" in filters and not find_records(name, {"title": filters["title"]}):
+        hints.append(words_hint(name, "title", str(filters["title"])))
     records = dataset_records(name)
     if "country" in filters and not find_records(name, {"country": filters["country"]}):
         countries = sorted({str(record["country"]) for record in records})
@@ -274,42 +285,52 @@ def empty_hints(name: str, filters: dict[str, Any]) -> list[str]:
     return hints
 
 
-def author_hint(name: str, query: str) -> str:
+def words_hint(name: str, field: Literal["author", "title"], query: str) -> str:
     """
-    Authors of the dataset with the most words of the author of the query
+    Authors or titles of the dataset with the most words of the query
 
     Description:
-        The words of the query of MIN_HINT_WORD letters or more are compared
-        with the words of the names regardless of case and accents; the authors
-        are named up to HINT_AUTHORS in alphabetical order
+        The words of the query of MIN_HINT_WORD letters or more, except the and
+        and, are compared with the words of the names regardless of case and
+        accents, and if no name has any of them - the words closest to them in
+        spelling; the names are given up to HINT_NAMES in alphabetical order
 
     Arguments:
         name (str): Dataset
-        query (str): Author of the query
+        field (str): Field of the records
+        query (str): Author or title of the query
 
     Returns:
-        str: Hint: the authors with all the words of the query, else with some of them, else
-            that no author has them
+        str: Hint: the names with all the words of the query, else with some of them, else
+            with words close to them, else that no name has them
     """
     from anyts.datasets import fold_diacritics
 
-    words = {word for word in WORD.findall(fold_diacritics(query)) if len(word) >= MIN_HINT_WORD}
-    found: dict[str, int] = {}
-    for record in dataset_records(name):
-        author = str(record["author"])
-        found[author] = len(words & set(WORD.findall(fold_diacritics(author))))
-    best = max(found.values(), default=0)
+    names = {str(record[field]) for record in dataset_records(name)}
+    vocabulary = {item: set(WORD.findall(fold_diacritics(item))) for item in names}
+    words = {
+        word
+        for word in WORD.findall(fold_diacritics(query))
+        if len(word) >= MIN_HINT_WORD and word not in HINT_STOPWORDS
+    }
+
+    def matched(words: set[str]) -> tuple[int, str]:
+        best = max((len(words & known) for known in vocabulary.values()), default=0)
+        found = sorted(item for item, known in vocabulary.items() if len(words & known) == best)
+        more = f" and {len(found) - HINT_NAMES} more" if len(found) > HINT_NAMES else ""
+        return best, ", ".join(found[:HINT_NAMES]) + more
+
+    best, found = matched(words)
     if not best:
-        return f"No author of the dataset {name} has a word of «{query}»"
-    matched = sorted(author for author, count in found.items() if count == best)
-    authors = ", ".join(matched[:HINT_AUTHORS])
-    if len(matched) > HINT_AUTHORS:
-        authors += f" and {len(matched) - HINT_AUTHORS} more"
+        known = sorted(set().union(*vocabulary.values()))
+        close = {item for word in words for item in get_close_matches(word, known, 1, CLOSE_WORD)}
+        hint = f"No {field} of the dataset {name} has a word of «{query}»"
+        return f"{hint}; close to it: {matched(close)[1]}" if close else hint
     if best == len(words):
-        return f"Authors of the dataset {name} with the words of «{query}»: {authors}"
+        return f"{field.capitalize()}s of the dataset {name} with the words of «{query}»: {found}"
     return (
-        f"No author of the dataset {name} has all the words of «{query}»; with some of them: "
-        f"{authors}"
+        f"No {field} of the dataset {name} has all the words of «{query}»; with some of them: "
+        f"{found}"
     )
 
 
@@ -539,7 +560,10 @@ def find_texts(
     ] = None,
     year_from: Annotated[
         int | None,
-        Field(description="Earliest year of the first publication in english_literature"),
+        Field(
+            description="Earliest year of the first publication in english_literature; a work "
+            "published over several years is found if all of them are in year_from - year_to"
+        ),
     ] = None,
     year_to: Annotated[
         int | None,
@@ -578,7 +602,7 @@ def find_texts(
     - one_stop_english: 186 newspaper articles in three versions, for elementary, intermediate and advanced learners; title (the same for the three versions), level.
     All of them have min_len and max_len. A dataset needs downloading by the command ents-mcp download <dataset>; the resource ents://datasets shows what is downloaded.
 
-    The result has "dataset" - the dataset, "n_found" - how many texts were found, "query" - the link to all the texts found, "query_chars" - their length together in characters, with the blank lines between them, "max_text_length" - the server limit for a text, and "texts" - limit texts after the first offset, fewer if they take over about 40 thousand characters of the response: the link "path", the fields of the record of the dataset, the length "n_chars" in characters and, for a text longer than the limit, the number of parts "parts". The fields of a poem are the author with the years of birth and death, the title and, as the editor of the archive gave them, the tags, the rhyme scheme "rhyme" and the meter "meter" by the lines of a stanza or one for all the lines (- an unstressed syllable, + a stressed one, | between feet). The key "warnings" lists the hints if nothing was found (the authors, the countries and the tags of the dataset), how many texts are left beyond the page, how to take the texts of a query longer than the limit and, for poems and drama, that the paragraphs of cohesion need blank_lines.
+    The result has "dataset" - the dataset, "n_found" - how many texts were found, "query" - the link to all the texts found, "query_chars" - their length together in characters, with the blank lines between them, "max_text_length" - the server limit for a text, and "texts" - limit texts after the first offset, fewer if they take over about 40 thousand characters of the response: the link "path", the fields of the record of the dataset, the length "n_chars" in characters and, for a text longer than the limit, the number of parts "parts". The fields of a poem are the author with the years of birth and death, the title and, as the editor of the archive gave them, the tags, the rhyme scheme "rhyme" and the meter "meter" by the lines of a stanza or one for all the lines (- an unstressed syllable, + a stressed one, | between feet). The key "warnings" lists the hints if nothing was found (the authors, titles, countries and tags of the dataset), how many texts are left beyond the page, how to take the texts of a query longer than the limit and, for poems and drama, that the paragraphs of cohesion need blank_lines.
     """
     load_ents()
     check_downloaded(dataset)

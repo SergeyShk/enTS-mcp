@@ -77,7 +77,7 @@ In a passage of *Walden* «life» comes in every sentence, while «meanness» on
 | `n_words` | `integer` | Number of words in the text |
 | `n_parts` | `integer` | Number of parts: `parts` or the number of texts of the query link |
 | `words` | `array[object]` | Words in the order of the request or by descending frequency: the word `word`, the frequency `freq` and the dispersion measures below |
-| `warnings` | `array[string]` | The text is not in English, words are not in the text, word frequencies are below the number of parts |
+| `warnings` | `array[string]` | The text is not in English, words are not in the text or their forms have several lemmas there, word frequencies are below the number of parts |
 
 | Measure | Values |
 | :------ | :----- |

@@ -1,4 +1,5 @@
 import argparse
+import signal
 import sys
 from collections.abc import Sequence
 from importlib.metadata import version
@@ -27,7 +28,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         stops the command with its message. Over HTTP the server takes calls at
         http://<host>:<port>/mcp and reads files by path only from the directory
         ENTS_MCP_FILES_DIR; on loopback it rejects requests with foreign Host and
-        Origin. Ctrl+C ends the command with the code 130 without a traceback
+        Origin. Ctrl+C ends the command without a traceback
 
     Arguments:
         argv (list[str]): Command line arguments; None - sys.argv
@@ -111,6 +112,8 @@ def main(argv: Sequence[str] | None = None) -> None:
                 host_origin_protection="auto",
             )
         else:
+            # Reading stdin does not end by KeyboardInterrupt
+            signal.signal(signal.SIGINT, signal.SIG_DFL)
             mcp.run(show_banner=False)
     except KeyboardInterrupt:
         sys.exit(INTERRUPTED)

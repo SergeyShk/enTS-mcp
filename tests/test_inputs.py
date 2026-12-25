@@ -15,6 +15,7 @@ from ents_mcp.inputs import (
     prepare_text,
     read_file,
     read_source,
+    read_sources,
 )
 
 TEXT = "The dog eats meat"
@@ -148,7 +149,7 @@ def test_read_file(tmp_path, monkeypatch):
             "Café".encode("latin-1"),
             r"^Text: the file .*latin1\.txt is not a UTF-8 text file \(a Word or PDF document, "
             r"or another encoding such as Windows-1252\): save it as plain text in UTF-8 or pass "
-            r"the text in text$",
+            r"the text as an argument$",
         ),
         (
             "big.txt",
@@ -166,6 +167,59 @@ def test_read_file_errors(tmp_path, monkeypatch, name, content, message):
         path.write_bytes(content)
     with pytest.raises(ToolError, match=message):
         read_file(str(path))
+
+
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        (r"{\rtf1\ansi The dog eats meat.}", r"is an RTF document, and its markup would be"),
+        ("<!DOCTYPE html>\n<p>The dog</p>", r"is an HTML document, and its markup would be"),
+        ('<?xml version="1.0"?>\n<html><p>The dog</p></html>', r"is an HTML document"),
+        (" \n", r"text\.txt is empty$"),
+    ],
+    ids=["rtf", "html", "xhtml", "empty"],
+)
+def test_read_file_content(tmp_path, content, message):
+    """A file of a text with markup is not counted as words, an empty one is named"""
+    path = tmp_path / "text.txt"
+    path.write_text(content, encoding="utf-8")
+    with pytest.raises(ToolError, match=message):
+        read_file(str(path))
+
+
+def test_read_file_bom(tmp_path):
+    """The mark of UTF-8 is not a character of the text"""
+    path = tmp_path / "text.txt"
+    path.write_text(TEXT, encoding="utf-8-sig")
+    assert read_file(str(path)) == TEXT
+
+
+def test_page_address():
+    with pytest.raises(ToolError, match=r"^Text: https://example\.org/a is an address of a page"):
+        read_file("https://example.org/a")
+
+
+def test_empty_path(tmp_path):
+    """An empty path is a path not given"""
+    assert read_source(TEXT, "") == TEXT
+    assert [item.text for item in read_sources(TEXT, "")] == [TEXT]
+    with pytest.raises(ToolError, match=r"^Text is not given"):
+        read_source("", "")
+
+
+@pytest.mark.parametrize(
+    ("label", "parameter"),
+    [("Text", "path"), ("Reference", "reference_path"), ("Corpus A", "a_paths")],
+)
+@pytest.mark.parametrize(
+    "path", ["/data/my letter.txt", "~/letter.md", "file:///data/a.txt", r"C:\texts\a.txt"]
+)
+def test_prepare_text_path(path, label, parameter):
+    """A path passed as a text is not read as a text of a few words"""
+    with pytest.raises(ToolError, match=rf"a path to a file, not a text: pass it in {parameter}$"):
+        prepare_text(f"{path}\n", label)
+    for text in (f"See {path}", f"{path} is a file.", f"{path}\n{path}"):
+        assert prepare_text(text) == text
 
 
 def test_read_file_files_dir(tmp_path, monkeypatch):
