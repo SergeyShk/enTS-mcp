@@ -50,6 +50,26 @@ def load_modules(modules: tuple[str, ...]) -> None:
             _imported.add(modules)
 
 
+def load_corpus(module: str) -> None:
+    """
+    Importing enTS and one corpus module of enTS once per process, under the same lock
+
+    Description:
+        Every corpus tool loads only its own module: kwic, collocations and
+        dispersion need numpy, keyness - scipy.stats, compare - pandas and
+        scipy, whose first import on a fresh installation takes seconds
+
+    Arguments:
+        module (str): Module of ents.corpus: kwic, collocations, dispersion, keyness, compare
+    """
+    load_modules(ENTS_MODULES)
+    modules: tuple[str, ...] = ("ents.corpus", f"ents.corpus.{module}")
+    if module == "compare":
+        # The rhythm of the sentences, which compare_corpora takes from a lazy module of anyTS
+        modules += ("anyts.visualizers.sentences",)
+    load_modules(modules)
+
+
 def normalize(text: str) -> str:
     """
     Text with the line breaks «\\n»
@@ -121,7 +141,7 @@ def restrict_files() -> None:
     Description:
         Called before running over HTTP: the calls come from the network, not
         from the user of the machine, and without the restriction a client could
-        read any file the server can
+        read any file the server can (kwic returns the text as it is)
     """
     global _files_restricted
     _files_restricted = True
