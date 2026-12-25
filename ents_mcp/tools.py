@@ -1,13 +1,20 @@
-import json
 import re
 from collections import Counter
-from functools import partial
+from collections.abc import Sequence
 from typing import Annotated, Any, cast
 
 from fastmcp.exceptions import ToolError
 from pydantic import Field
 
-from .analysis import UNDEFINED_PREFIX, Analysis, NormsGenre, Options, clean
+from .analysis import (
+    RESPONSE_BUDGET,
+    Analysis,
+    NormsGenre,
+    Options,
+    StatsWarning,
+    clean,
+    within_budget,
+)
 from .errors import ents_errors
 from .groups import DEFAULT_GROUPS, GROUPS, Group
 from .groups.basic import BASIC_DISTRIBUTIONS
@@ -17,10 +24,6 @@ from .language import language_warnings
 NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
 # Frequencies of a statistic that is a dictionary over a corpus: top_words of hundreds of texts has thousands of keys
 TOTALS_TOP = 20
-ROWS_BUDGET = 40_000
-# How the warnings of the group readability name the features read by the norms of the stages
-NORMS_KEYS = "level_*"
-NO_NORMS = f"{NORMS_KEYS} are not computed"
 
 
 def analyze_text(
@@ -138,9 +141,9 @@ def texts_table(
         of the link apart. A row of the table is the link and the title of the
         text and the values of the statistics; a text where the group does not
         give the statistic has None. The summary is column_summary. The warnings
-        that concern the statistics (requested) are merged by merge_warnings.
-        The rows are limited to ROWS_BUDGET characters of JSON, the summary
-        covers all the texts
+        about other statistics of the groups (StatsWarning) are left out, the
+        others are merged by merge_warnings. The rows are limited to
+        RESPONSE_BUDGET characters, the summary covers all the texts
 
     Arguments:
         text (str): Text from the argument; the table is computed only by a link to a dataset
@@ -180,42 +183,41 @@ def texts_table(
             with ents_errors():
                 stats, group_warnings = GROUPS[cast(Group, group)](analysis)
             known[group].update(dict.fromkeys(stats))
-            found += [item for item in map(partial(requested, keys), group_warnings) if item]
+            for warning in group_warnings:
+                about = warning.only(keys) if isinstance(warning, StatsWarning) else warning
+                found += [about] if about else []
             for key in keys:
                 row[f"{group}.{key}"] = stats[key]["value"] if key in stats else None
         collected += dict.fromkeys(found)
         rows.append(row)
-    warnings = merge_warnings(collected)
     for group, keys in wanted.items():
         # A group without words gives no statistics at all, and its warning says why
         missing = [key for key in keys if known[group] and key not in known[group]]
         if missing:
-            hint = ""
+            reasons = [
+                item
+                for item in collected
+                if isinstance(item, StatsWarning) and missing[0] in item.names
+            ]
+            hint = "".join(f"; {item}" for item in merge_warnings(reasons))
             if (
                 group == "basic"
                 and missing[0] in BASIC_DISTRIBUTIONS
                 and not options.distributions
             ):
                 hint = "; the distributions are given with distributions=true"
-            elif missing[0].startswith("level_"):
-                hint = "".join(f"; {item}" for item in warnings if NO_NORMS in item)
             raise ToolError(
                 f"No text has the statistic {group}.{missing[0]}; the group {group} gave: "
                 f"{', '.join(known[group])}{hint}"
             )
     summary = {name: column_summary([row[name] for row in rows]) for name in dict.fromkeys(names)}
-    shown: list[dict[str, Any]] = []
-    size = 0
-    for row in rows:
-        size += len(json.dumps(row, ensure_ascii=False))
-        if shown and size > ROWS_BUDGET:
-            break
-        shown.append(row)
+    shown = within_budget(rows, RESPONSE_BUDGET)
+    warnings = merge_warnings(collected)
     if len(shown) < len(rows):
         warnings.insert(
             0,
             f"Rows: {len(shown)} of {len(rows)} are shown: the response is limited to "
-            f"{ROWS_BUDGET} characters of rows, and the summary covers all the texts; narrow "
+            f"{RESPONSE_BUDGET} characters of rows, and the summary covers all the texts; narrow "
             "the query or pass fewer statistics to see more rows",
         )
     return {
@@ -224,39 +226,7 @@ def texts_table(
     }
 
 
-def requested(keys: list[str], warning: str) -> str | None:
-    """
-    Warning of a group for the table per_text: only what concerns the requested statistics
-
-    Description:
-        Of the undefined statistics the requested ones stay; a warning about the
-        norms of the stages stays if a feature level_* is requested
-
-    Arguments:
-        keys (list[str]): Requested keys of the group
-        warning (str): Warning of the group
-
-    Returns:
-        str | None: Warning; None - it does not concern the requested statistics
-
-    Example:
-        >>> requested(["mtld"], "Undefined on this text: hdd, mtld - the text is short")
-        'Undefined on this text: mtld - the text is short'
-        >>> requested(["ttr"], "Undefined on this text: hdd - the text is short") is None
-        True
-        >>> requested(["smog"], "The features level_* are not computed") is None
-        True
-    """
-    if NORMS_KEYS in warning and not any(key.startswith("level_") for key in keys):
-        return None
-    if not warning.startswith(UNDEFINED_PREFIX):
-        return warning
-    names, _, reason = warning.removeprefix(UNDEFINED_PREFIX).partition(" - ")
-    shown = [name for name in names.split(", ") if name in keys]
-    return f"{UNDEFINED_PREFIX}{', '.join(shown)} - {reason}" if shown else None
-
-
-def merge_warnings(warnings: list[str]) -> list[str]:
+def merge_warnings(warnings: Sequence[str]) -> list[str]:
     """
     Equal warnings of different texts as one line with the number of texts
 
@@ -266,7 +236,7 @@ def merge_warnings(warnings: list[str]) -> list[str]:
         the largest
 
     Arguments:
-        warnings (list[str]): Warnings of all the texts, without repetitions within a text
+        warnings (Sequence[str]): Warnings of all the texts, without repetitions within a text
 
     Returns:
         list[str]: Warnings by decreasing number of texts

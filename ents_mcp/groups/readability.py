@@ -1,6 +1,6 @@
 import math
 
-from ..analysis import NO_WORDS_WARNING, Analysis, GroupResult, stat
+from ..analysis import NO_WORDS_WARNING, Analysis, GroupResult, StatsWarning, stat
 
 MIN_SENTS = 30
 # The norms of the stages are taken from texts of 100 words and more
@@ -59,6 +59,7 @@ READABILITY_STATS = {
     "reading_time": "Reading time in minutes at {speed} words per minute, the silent reading "
     "speed of adults in English",
 }
+NOT_FORMULAS = ("p_unfamiliar_3000", "p_unfamiliar_769", "reading_time")
 
 
 def readability_group(analysis: Analysis) -> GroupResult:
@@ -109,11 +110,15 @@ def readability_group(analysis: Analysis) -> GroupResult:
         analysis, values["consensus_grade"], n_words=rs.bs.n_words
     )
     if rs.bs.n_sents < MIN_SENTS:
+        formulas = [name for name in READABILITY_STATS if name not in NOT_FORMULAS]
         warnings.append(
-            f"Sentences in the text: {rs.bs.n_sents}, fewer than {MIN_SENTS}. The readability "
-            "formulas rest on the mean sentence length, SMOG on a sample of 30 sentences: on "
-            "a short text the values are unstable, the consensus grade included, it is a "
-            "rough estimate"
+            StatsWarning(
+                f"Sentences in the text: {rs.bs.n_sents}, fewer than {MIN_SENTS}. The readability "
+                "formulas rest on the mean sentence length, SMOG on a sample of 30 sentences: on "
+                "a short text the values are unstable, the consensus grade included, it is a "
+                "rough estimate",
+                (*formulas, "level_consensus_grade"),
+            )
         )
     return stats | level_stats, warnings
 
@@ -161,17 +166,24 @@ def level_norms_stats(analysis: Analysis, consensus_grade: float, *, n_words: in
     grade = consensus_grade if options.reader_grade is None else options.reader_grade
     stage = grade_to_age(grade)
     norms = level_norms(grade, genre=genre)
-    warnings = []
+    names = [f"level_{name}" for name in LEVEL_NORMS_DESC]
+    warnings: list[str] = []
     if norms is None:
         warnings.append(
-            f"enTS has no norms of the stage {stage} for the genre {genre} "
-            f"({NORMS_GENRES[genre]}): the features level_* are not computed"
+            StatsWarning(
+                f"enTS has no norms of the stage {stage} for the genre {genre} "
+                f"({NORMS_GENRES[genre]}): the features level_* are not computed",
+                names,
+            )
         )
     if options.reader_grade is None:
         warnings.append(
-            f"The stage of the norms level_*, {stage}, is that of the consensus grade, which for "
-            f"the genre {genre} runs {CONSENSUS_BIAS[genre]}: the stage of the readers may be "
-            "another one. Set reader_grade, the grade the text is for"
+            StatsWarning(
+                f"The stage of the norms, {stage}, is that of the consensus grade, which for the "
+                f"genre {genre} runs {CONSENSUS_BIAS[genre]}: the stage of the readers may be "
+                "another one. Set reader_grade, the grade the text is for",
+                names,
+            )
         )
     if norms is None:
         return {}, warnings
@@ -192,8 +204,11 @@ def level_norms_stats(analysis: Analysis, consensus_grade: float, *, n_words: in
         )
     if n_words < MIN_NORM_WORDS:
         warnings.append(
-            f"Words in the text without numbers: {n_words}, fewer than {MIN_NORM_WORDS}. The "
-            f"norms of the stages are taken from texts of {MIN_NORM_WORDS} words and more: the "
-            "features level_*, MTLD above all, are not comparable with them"
+            StatsWarning(
+                f"Words in the text without numbers: {n_words}, fewer than {MIN_NORM_WORDS}. The "
+                f"norms of the stages are taken from texts of {MIN_NORM_WORDS} words and more: the "
+                "features level_*, MTLD above all, are not comparable with them",
+                names,
+            )
         )
     return stats, warnings

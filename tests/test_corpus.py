@@ -66,7 +66,7 @@ def test_kwic_max_limit(monkeypatch):
 
 def test_kwic_budget(monkeypatch):
     """The size of the response is limited: fewer lines than limit, and the warning advises a smaller window"""
-    monkeypatch.setattr("ents_mcp.corpus.KWIC_BUDGET", 40)
+    monkeypatch.setattr("ents_mcp.corpus.RESPONSE_BUDGET", 40)
     result = kwic("cat", TEXT, by_lemma=True, window=3)
     assert 1 <= len(result["matches"]) < 4
     assert result["warnings"] == [
@@ -79,7 +79,7 @@ def test_kwic_budget_json(monkeypatch):
     """The budget counts the lines as JSON, with the keys and the quotes"""
     lines = kwic("cat", TEXT, by_lemma=True, window=3)["matches"]
     sizes = [len(json.dumps(line, ensure_ascii=False)) for line in lines]
-    monkeypatch.setattr("ents_mcp.corpus.KWIC_BUDGET", sizes[0] + sizes[1])
+    monkeypatch.setattr("ents_mcp.corpus.RESPONSE_BUDGET", sizes[0] + sizes[1])
     assert kwic("cat", TEXT, by_lemma=True, window=3)["matches"] == lines[:2]
 
 
@@ -326,7 +326,7 @@ def test_dispersion_query_texts(literature):
 def test_dispersion_query_rare(literature):
     """The parts of a query link are given by its texts: the warning does not advise fewer parts"""
     (warning,) = dispersion(path="ents://datasets/english_literature", words=["tyger"])["warnings"]
-    assert warning.startswith("The frequency of the words is below the number of parts (5): tyger")
+    assert warning.startswith("The frequency of the words is below the number of parts (6): tyger")
     assert warning.endswith("even with the most even spread")
 
 

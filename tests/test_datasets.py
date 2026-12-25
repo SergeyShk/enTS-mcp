@@ -1,3 +1,4 @@
+import json
 import sys
 from itertools import chain
 
@@ -47,7 +48,7 @@ def test_find_texts(literature):
         "country": "England",
         "n_chars": len(read_file(first["path"])),
     }
-    assert result["query_chars"] == len(read_file(result["query"])) - len("\n\n")
+    assert result["query_chars"] == len(read_file(result["query"]))
     assert result["max_text_length"] == 500_000
     assert result["warnings"] == ["Texts found: 2, shown 1-1; offset=1 gives the next ones"]
 
@@ -69,7 +70,7 @@ def test_find_poems(poetry):
             "n_chars": result["query_chars"],
         }
     ]
-    assert result["warnings"] == []
+    assert result["warnings"] == [VERSE_LINES]
     assert read_file(f"{POETRY_LINK}/0") == SONNET
 
 
@@ -96,9 +97,18 @@ def test_record_text(literature, articles, data_dir, name, dataset):
     assert [record_text(name, number) for number in range(len(texts))] == texts
 
 
+def test_query_escapes(poetry):
+    """A filter with the signs of a link stays one value in it"""
+    result = find_texts("eighteenth_century_poetry", title="Cats & Birds")
+    assert result["query"] == f"{POETRY_LINK}?title=Cats %26 Birds"
+    (source,) = read_sources("", result["query"])
+    assert source.title == "Cats & Birds"
+
+
 def test_verse_lines(literature):
-    """Only the drama and the poems of the literature separate their stanzas by blank lines"""
-    assert find_texts("english_literature", genre="poems")["warnings"] == [VERSE_LINES]
+    """In poems and drama the stanzas and the speeches are separated by blank lines, in prose the paragraphs are lines"""
+    for genre in ("poems", "drama"):
+        assert find_texts("english_literature", genre=genre)["warnings"] == [VERSE_LINES]
     assert find_texts("english_literature", genre="prose")["warnings"] == []
 
 
@@ -140,7 +150,7 @@ def test_dataset_links_over_http(literature, monkeypatch):
             "ents://datasets/unknown/1",
             r"^Reference: the link .* has an unknown dataset; there are: english_literature, ",
         ),
-        (f"{LITERATURE_LINK}/5", r"has no record 5, the numbers are from 0 to 4$"),
+        (f"{LITERATURE_LINK}/6", r"has no record 6, the numbers are from 0 to 5$"),
         (f"{LITERATURE_LINK}/abc", r"has no record abc"),
         (
             f"{LITERATURE_LINK}?level=advanced",
@@ -213,25 +223,56 @@ def test_datasets_status(literature):
     assert "The command ents-mcp download <dataset> (uvx ents-mcp download <dataset> when" in text
 
 
+APART = (
+    "take the texts one by one by their links from find_texts, a longer one by parts (?part=<k>)"
+)
+
+
 def test_query_limit(literature, monkeypatch):
-    """The length is checked before the texts are joined, and the error advises how many texts fit"""
+    """The length is checked before the texts are joined, and the advice says how many texts fit"""
     monkeypatch.setenv("ENTS_MCP_MAX_TEXT_LENGTH", "100")
     query = f"{LITERATURE_LINK}?author=poe"
-    with pytest.raises(
-        ToolError,
-        match=r"finds 2 texts of 187 characters with a limit of 100; narrow the filters, take the "
-        r"first 1 with the parameter limit=1 in the link or raise the limit",
-    ):
+    advice = f"take the first 1 with the parameter limit=1 in the link or {APART}"
+    with pytest.raises(ToolError) as info:
         read_file(query)
+    assert str(info.value) == (
+        f"Text: the query {query} finds 2 texts of 189 characters with a limit of 100: {advice}; "
+        "or raise the limit with the variable ENTS_MCP_MAX_TEXT_LENGTH"
+    )
     assert [source.link for source in read_sources("", f"{query}&limit=1")] == [
         f"{LITERATURE_LINK}/2"
     ]
     assert find_texts("english_literature", author="poe")["warnings"] == [
-        "The texts of query have 187 characters together with a limit of 100: the parameter "
-        "limit=1 in the link takes the first 1"
+        f"The link query is over the limit of 100 characters: {advice}"
     ]
-    with pytest.raises(ToolError, match=r"narrow the filters or raise the limit"):
-        read_file(f"{LITERATURE_LINK}?min_len=101")
+
+
+def test_query_limit_first_text(literature, monkeypatch):
+    """When the first text alone is over the limit, only the texts one by one are advised"""
+    monkeypatch.setenv("ENTS_MCP_MAX_TEXT_LENGTH", "30")
+    assert find_texts("english_literature", author="austen")["warnings"] == [
+        f"The link query is over the limit of 30 characters: {APART}"
+    ]
+
+
+def test_query_limit_joined(articles, monkeypatch):
+    """The advised first texts are within the limit together with the blank lines between them"""
+    first, second, _ = (item["n_chars"] for item in find_texts("one_stop_english")["texts"])
+    for limit, fit in ((first + second + 1, 1), (first + second + 2, 2)):
+        monkeypatch.setenv("ENTS_MCP_MAX_TEXT_LENGTH", str(limit))
+        (warning,) = find_texts("one_stop_english")["warnings"]
+        assert f"the parameter limit={fit} in the link" in warning
+        assert analyze_text(path=f"{ARTICLES_LINK}?limit={fit}")["basic"]
+
+
+def test_find_texts_budget(poetry, monkeypatch):
+    """A page is cut by the size of the response, and the warning gives the next one"""
+    texts = find_texts("eighteenth_century_poetry")["texts"]
+    size = sum(len(json.dumps(item)) for item in texts[:2])
+    monkeypatch.setattr("ents_mcp.datasets.RESPONSE_BUDGET", size)
+    result = find_texts("eighteenth_century_poetry")
+    assert result["texts"] == texts[:2]
+    assert result["warnings"][0] == "Texts found: 3, shown 1-2; offset=2 gives the next ones"
 
 
 def test_compare_query_texts(literature):
@@ -266,7 +307,7 @@ def test_empty_hints(literature):
     assert find_texts("english_literature", author="Chaucer")["warnings"] == [
         "No author of the dataset english_literature has a word of «Chaucer»"
     ]
-    assert find_texts("english_literature", genre="drama")["warnings"] == []
+    assert find_texts("english_literature", genre="drama", year_from=1900)["warnings"] == []
 
 
 @pytest.mark.parametrize(
@@ -296,7 +337,7 @@ def test_country_hint(literature):
     """A country that matches nothing gives the countries of the dataset"""
     assert find_texts("english_literature", country="America")["warnings"] == [
         "No country of the dataset english_literature matches «America»; the countries: England, "
-        "United States"
+        "Ireland, United States"
     ]
     assert find_texts("english_literature", country="England", genre="drama")["warnings"] == []
 
@@ -306,7 +347,7 @@ def test_tag_hint(poetry):
     (hint,) = find_texts("eighteenth_century_poetry", tag="sonnets")["warnings"]
     assert hint == (
         "No text of the dataset eighteenth_century_poetry has the tag «sonnets»; the tags by "
-        "decreasing number of texts: iamb, pentameter, sonnet, trochee, tetrameter, quatrain"
+        "decreasing number of texts: iamb, tetrameter, pentameter, sonnet, trochee, quatrain"
     )
     result = find_texts("eighteenth_century_poetry", tag="sonnet", min_len=10_000)
     assert result["n_found"] == 0

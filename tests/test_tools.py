@@ -119,6 +119,11 @@ def test_per_text(literature):
             r"^No text has the statistic readability.level_mtld; .*, reading_time; enTS has no norms "
             r"of the stage middle school, .* are not computed \(texts: 4\)$",
         ),
+        (
+            {"path": PROSE, "names": ("readability.level_consensus_grade",)},
+            r"^No text has the statistic readability.level_consensus_grade; .* Set reader_grade, "
+            r"the grade the text is for \(texts: 4\)",
+        ),
     ],
 )
 def test_per_text_errors(literature, arguments, message):
@@ -131,7 +136,7 @@ def test_per_text_links(literature):
     """The table comes both from a query link without filters and from a link to one record"""
     names = ("basic.n_words",)
     link = "ents://datasets/english_literature"
-    assert len(analyze_text(path=link, per_text=names)["per_text"]["rows"]) == 5
+    assert len(analyze_text(path=link, per_text=names)["per_text"]["rows"]) == 6
     (row,) = analyze_text(path=f"{link}/0", per_text=names)["per_text"]["rows"]
     assert row["path"] == f"{link}/0"
 
@@ -162,12 +167,42 @@ def test_per_text_warnings(literature):
     assert not any(warning.startswith(UNDEFINED_PREFIX) for warning in warnings)
 
 
-def test_per_text_norms_warnings(literature):
-    """The warnings about the norms of the stages come with the features level_* only"""
-    for name, shown in (("consensus_grade", False), ("level_mtld", True)):
-        warnings = analyze_text(path=PROSE, per_text=(f"readability.{name}",))["warnings"]
-        assert any("the norms" in warning for warning in warnings) is shown
-        assert any(warning.startswith("Sentences in the text: 2-12") for warning in warnings)
+@pytest.mark.parametrize(
+    ("name", "shown"),
+    [
+        ("readability.consensus_grade", ["Sentences in the text: 2-12"]),
+        (
+            "readability.level_mtld",
+            ["The stage of the norms, ", "Words in the text without numbers: 10-60"],
+        ),
+        ("readability.reading_time", []),
+        ("lexical.mean_ipm", ["The frequency dictionary of Google Books Ngram is not downloaded"]),
+        ("lexical.lexical_density", []),
+        ("style.spam", ["Words in the text: 10-60, fewer than 200"]),
+        ("style.mean_sentence_len", []),
+        ("diversity.hdd", ["Undefined on this text: hdd - ", "Words in the text: 10-20"]),
+    ],
+)
+def test_per_text_other_warnings(literature, name, shown):
+    """The warnings about the statistics that are not in the table are left out"""
+    warnings = analyze_text(path=PROSE, per_text=(name,))["warnings"]
+    assert all(any(item.startswith(start) for item in warnings) for start in shown)
+    assert bool(warnings) is bool(shown)
+
+
+def test_per_text_dictionary_names(literature):
+    """The warning about the dictionary names only the statistics of the table"""
+    (warning,) = analyze_text(path=PROSE, per_text=("lexical.mean_ipm",))["warnings"]
+    assert "not downloaded: the metrics mean_ipm are not computed" in warning
+
+
+def test_per_text_language(literature):
+    """A text that is not in English is counted in the warnings"""
+    path = literature / "prose" / "austen" / "1.txt"
+    path.write_text("El perro ladra mientras los pájaros vuelan sobre la casa", encoding="utf-8")
+    (warning,) = analyze_text(path=PROSE, per_text=("basic.n_words",))["warnings"]
+    assert warning.startswith("Word forms of the English dictionary - only ")
+    assert warning.endswith(" (texts: 1)")
 
 
 def test_per_text_dicts(poetry):
@@ -186,7 +221,7 @@ def test_per_text_dicts(poetry):
 
 def test_per_text_budget(poetry, monkeypatch):
     """The rows are limited in size, and the summary still covers all the texts"""
-    monkeypatch.setattr("ents_mcp.tools.ROWS_BUDGET", 200)
+    monkeypatch.setattr("ents_mcp.tools.RESPONSE_BUDGET", 200)
     result = analyze_text(path=POETRY, per_text=("morph.pos",))
     table = result["per_text"]
     assert 1 <= len(table["rows"]) < 3

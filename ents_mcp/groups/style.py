@@ -1,10 +1,11 @@
 from collections import Counter
 
-from ..analysis import Analysis, GroupResult, reason_warnings, stat
+from ..analysis import Analysis, GroupResult, StatsWarning, reason_warnings, stat
 
 MIN_WORDS = 200
 MAX_WORDS = 1000
 TOP_FOUND = 20
+SEO_METRICS = ("classic_nausea", "academic_nausea", "water", "spam", "zipf_naturalness")
 
 OFFICIALESE = "a marker of the administrative style the guides to plain English warn about"
 # Notes to the descriptions of enTS: what a metric computes
@@ -112,14 +113,20 @@ def style_group(analysis: Analysis) -> GroupResult:
     warnings = []
     if n_words < MIN_WORDS:
         warnings.append(
-            f"Words in the text: {n_words}, fewer than {MIN_WORDS}. The SEO metrics are meant "
-            "for texts of several hundred words: on a short text the nausea, the spam and the "
-            "naturalness by Zipf's law are uninformative"
+            StatsWarning(
+                f"Words in the text: {n_words}, fewer than {MIN_WORDS}. The SEO metrics are meant "
+                "for texts of several hundred words: on a short text the nausea, the spam and the "
+                "naturalness by Zipf's law are uninformative",
+                SEO_METRICS,
+            )
         )
     elif n_words > MAX_WORDS:
         warnings.append(
-            f"Words in the text: {n_words}, more than {MAX_WORDS}. The classic nausea and the "
-            "spam grow with the length of the text: compare them only between texts of "
-            "a similar length"
+            StatsWarning(
+                f"Words in the text: {n_words}, more than {MAX_WORDS}. The classic nausea and the "
+                "spam grow with the length of the text: compare them only between texts of "
+                "a similar length",
+                ("classic_nausea", "spam"),
+            )
         )
     return stats, warnings + reason_warnings(stats, STYLE_REASONS)

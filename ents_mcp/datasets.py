@@ -11,7 +11,7 @@ from urllib.parse import parse_qsl, urlsplit
 from fastmcp.exceptions import ToolError
 from pydantic import Field
 
-from .analysis import plural
+from .analysis import RESPONSE_BUDGET, plural, within_budget
 from .data import download_hint
 from .errors import ents_errors
 from .inputs import DATASET_SCHEME, Source, load_ents
@@ -27,9 +27,9 @@ DATASETS = {
         "EnglishLiterature",
         "200 works by 125 authors of England, Scotland, Ireland, the United States, Australia "
         "and Canada, from the 1590s to the 1920s (Standard Ebooks, public domain): prose, "
-        "poems, drama, publicism; the poems of an author are one text; a paragraph of prose is "
-        "a line, a speech of a drama and a stanza are several lines up to a blank one; "
-        "authorship attribution and comparison of genres and epochs",
+        "poems, drama, publicism (nonfiction); the poems of an author are one text; a paragraph "
+        "of prose is a line, a speech of a drama and a stanza are several lines up to a blank "
+        "one; authorship attribution and comparison of genres and epochs",
     ),
     "eighteenth_century_poetry": (
         "EighteenthCenturyPoetry",
@@ -65,10 +65,11 @@ HIDDEN_FIELDS = ("text", "file", "id")
 MIN_HINT_WORD = 3
 HINT_AUTHORS = 30
 WORD = re.compile(r"\w+")
+# Between the texts of a query read as one text
+SEPARATOR = "\n\n"
 VERSE_LINES = (
-    "In the drama and the poems of english_literature a speech and a stanza are several lines "
-    "and end with a blank line: for the paragraphs of the group cohesion of analyze_text pass "
-    "blank_lines=true"
+    "In poems and drama a stanza and a speech are several lines and end with a blank line: for "
+    "the paragraphs of the group cohesion of analyze_text pass blank_lines=true"
 )
 
 
@@ -347,11 +348,35 @@ def split_parts(text: str, size: int) -> list[str]:
     return [*parts, current] if current else parts
 
 
-def first_texts(name: str, found: list[int], limit: int) -> int:
-    """How many of the first records found are together within the limit of characters"""
+def joined_lengths(name: str, found: list[int]) -> list[int]:
+    """Lengths of the first record found, of the first two and so on, joined by a blank line"""
     records = dataset_records(name)
     lengths = accumulate(int(records[number]["n_chars"]) for number in found)
-    return sum(1 for length in lengths if length <= limit)
+    return [length + len(SEPARATOR) * n for n, length in enumerate(lengths)]
+
+
+def limit_advice(lengths: list[int], limit: int) -> str:
+    """
+    How to take the texts of a query that are together longer than the server limit
+
+    Arguments:
+        lengths (list[int]): Lengths of the first texts joined (joined_lengths)
+        limit (int): Server limit for a text
+
+    Returns:
+        str: Advice: the first texts within the limit, the texts one by one
+
+    Example:
+        >>> limit_advice([60, 130], 100)[:55]
+        'take the first 1 with the parameter limit=1 in the link'
+    """
+    apart = "take the texts one by one by their links from find_texts, a longer one by parts (?part=<k>)"
+    fit = sum(length <= limit for length in lengths)
+    return (
+        f"take the first {fit} with the parameter limit={fit} in the link or {apart}"
+        if fit
+        else apart
+    )
 
 
 def record_link(name: str, number: int, part: int | None = None) -> str:
@@ -445,16 +470,12 @@ def dataset_sources(uri: str, label: str) -> list[Source]:
         raise ToolError(f"{label}: the query {uri} finds no texts")
     if len(found) == 1:
         return dataset_sources(record_link(name, found[0]), label)
-    length = sum(records[n]["n_chars"] for n in found)
-    if length > limit:
-        fit = first_texts(name, found, limit)
-        advice = (
-            f", take the first {fit} with the parameter limit={fit} in the link" if fit else ""
-        )
+    lengths = joined_lengths(name, found)
+    if lengths[-1] > limit:
         raise ToolError(
-            f"{label}: the query {uri} finds {len(found)} texts of {length} characters with a "
-            f"limit of {limit}; narrow the filters{advice} or raise the limit with the variable "
-            "ENTS_MCP_MAX_TEXT_LENGTH"
+            f"{label}: the query {uri} finds {len(found)} texts of {lengths[-1]} characters with "
+            f"a limit of {limit}: {limit_advice(lengths, limit)}; or raise the limit with the "
+            "variable ENTS_MCP_MAX_TEXT_LENGTH"
         )
     return [
         Source(record_text(name, n), record_link(name, n), str(records[n]["title"])) for n in found
@@ -486,7 +507,7 @@ def dataset_text(uri: str, label: str) -> str:
     Returns:
         str: Text
     """
-    return "\n\n".join(dataset_texts(uri, label))
+    return SEPARATOR.join(dataset_texts(uri, label))
 
 
 def find_texts(
@@ -504,7 +525,10 @@ def find_texts(
     ] = None,
     genre: Annotated[
         Literal["prose", "poems", "drama", "publicism"] | None,
-        Field(description="Genre of english_literature; publicism - essays and treatises"),
+        Field(
+            description="Genre of english_literature; publicism - nonfiction: essays, treatises, "
+            "autobiographies, biographies, travel"
+        ),
     ] = None,
     country: Annotated[
         str | None,
@@ -554,7 +578,7 @@ def find_texts(
     - one_stop_english: 186 newspaper articles in three versions, for elementary, intermediate and advanced learners; title (the same for the three versions), level.
     All of them have min_len and max_len. A dataset needs downloading by the command ents-mcp download <dataset>; the resource ents://datasets shows what is downloaded.
 
-    The result has "dataset" - the dataset, "n_found" - how many texts were found, "query" - the link to all the texts found, "query_chars" - their length together in characters, "max_text_length" - the server limit for a text, and "texts" - limit texts after the first offset: the link "path", the fields of the record of the dataset, the length "n_chars" in characters and, for a text longer than the limit, the number of parts "parts". The fields of a poem are the author with the years of birth and death, the title and, as the editor of the archive gave them, the tags, the rhyme scheme "rhyme" and the meter "meter" by the lines of a stanza or one for all the lines (- an unstressed syllable, + a stressed one, | between feet). The key "warnings" lists the hints if nothing was found (the authors, the countries and the tags of the dataset), how many texts are left beyond the page, how many first texts of the query are within the limit and, for drama and poems of english_literature, that the paragraphs of cohesion need blank_lines.
+    The result has "dataset" - the dataset, "n_found" - how many texts were found, "query" - the link to all the texts found, "query_chars" - their length together in characters, with the blank lines between them, "max_text_length" - the server limit for a text, and "texts" - limit texts after the first offset, fewer if they take over about 40 thousand characters of the response: the link "path", the fields of the record of the dataset, the length "n_chars" in characters and, for a text longer than the limit, the number of parts "parts". The fields of a poem are the author with the years of birth and death, the title and, as the editor of the archive gave them, the tags, the rhyme scheme "rhyme" and the meter "meter" by the lines of a stanza or one for all the lines (- an unstressed syllable, + a stressed one, | between feet). The key "warnings" lists the hints if nothing was found (the authors, the countries and the tags of the dataset), how many texts are left beyond the page, how to take the texts of a query longer than the limit and, for poems and drama, that the paragraphs of cohesion need blank_lines.
     """
     load_ents()
     check_downloaded(dataset)
@@ -571,32 +595,36 @@ def find_texts(
         if record["n_chars"] > max_length:
             item["parts"] = len(split_parts(record_text(dataset, number), max_length))
         texts.append(item)
+    texts = within_budget(texts, RESPONSE_BUDGET)
     pairs = "&".join(
         f"{key}={str(value).translate(QUERY_ESCAPES)}" for key, value in filters.items()
     )
     query = f"{DATASET_SCHEME}{dataset}" + (f"?{pairs}" if pairs else "")
-    total = sum(records[number]["n_chars"] for number in found)
+    lengths = joined_lengths(dataset, found) or [0]
     warnings = [] if found else empty_hints(dataset, filters)
-    if offset + limit < len(found):
+    shown = offset + len(texts)
+    if shown < len(found):
         warnings.append(
-            f"Texts found: {len(found)}, shown {offset + 1}-{offset + len(texts)}; offset="
-            f"{offset + limit} gives the next ones"
+            f"Texts found: {len(found)}, shown {offset + 1}-{shown}; offset={shown} gives the "
+            "next ones"
         )
     elif found and offset >= len(found):
         warnings.append(f"Texts found: {len(found)}, and offset={offset} skips them all")
-    fit = first_texts(dataset, found, max_length)
-    if 0 < fit < len(found):
+    if lengths[-1] > max_length:
         warnings.append(
-            f"The texts of query have {total} characters together with a limit of {max_length}: "
-            f"the parameter limit={fit} in the link takes the first {fit}"
+            f"The link query is over the limit of {max_length} characters: "
+            f"{limit_advice(lengths, max_length)}"
         )
-    if any(records[number].get("genre") in ("drama", "poems") for number in found):
+    if any(
+        "meter" in records[number] or records[number].get("genre") in ("drama", "poems")
+        for number in found
+    ):
         warnings.append(VERSE_LINES)
     return {
         "dataset": dataset,
         "n_found": len(found),
         "query": query,
-        "query_chars": total,
+        "query_chars": lengths[-1],
         "max_text_length": max_length,
         "texts": texts,
         "warnings": warnings,

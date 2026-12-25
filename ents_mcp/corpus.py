@@ -1,4 +1,3 @@
-import json
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from itertools import chain
@@ -9,7 +8,7 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal
 from fastmcp.exceptions import ToolError
 from pydantic import Field
 
-from .analysis import clean
+from .analysis import RESPONSE_BUDGET, clean, within_budget
 from .errors import ents_errors
 from .inputs import PATH, TEXT, load_corpus, read_sources
 from .language import language_warnings, morph_analyzer
@@ -40,7 +39,6 @@ COLLOCATION_MEASURES = {
 # The ending of the dog's, a word of its own in Universal Dependencies
 POSSESSIVE = ("PART", "'s")
 KWIC_LIMIT = 500
-KWIC_BUDGET = 40_000
 DISPERSION_FIELDS = (
     "dp",
     "dp_norm",
@@ -253,20 +251,16 @@ def kwic(
             for source in sources
             for line in ents_kwic(source.text, keyword, window=window, by_lemma=by_lemma)
         ]
-    matches: list[dict[str, str]] = []
-    size = 0
-    for source, line in lines[:limit]:
-        match = {"left": line.left, "keyword": line.keyword, "right": line.right}
-        if len(sources) > 1:
-            match = {"path": source.link or "", "title": source.title or ""} | match
-        size += len(json.dumps(match, ensure_ascii=False))
-        if matches and size > KWIC_BUDGET:
-            break
-        matches.append(match)
+    matches = [
+        ({"path": source.link, "title": source.title} if len(sources) > 1 else {})
+        | {"left": line.left, "keyword": line.keyword, "right": line.right}
+        for source, line in lines[:limit]
+    ]
+    matches = within_budget(matches, RESPONSE_BUDGET)
     if len(matches) < min(limit, len(lines)):
         warnings.append(
             f"Occurrences: {len(lines)}, the first {len(matches)} are shown: the response is "
-            f"limited to {KWIC_BUDGET} characters of lines; decrease window to see more lines"
+            f"limited to {RESPONSE_BUDGET} characters of lines; decrease window to see more lines"
         )
     elif len(lines) > limit:
         more = (

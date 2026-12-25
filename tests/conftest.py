@@ -76,6 +76,8 @@ LITERATURE = (
     ("prose/poe/3.txt", "prose", POE, "Text 3", 1838, "United States", f"{CAT}. " * 3),
     ("prose/poe/4.txt", "prose", POE, "Text 4", 1841, "United States", f"{CAT}. " * 4),
     ("poems/blake/5.txt", "poems", "William Blake", "Poetry", 1794, "England", TYGER),
+    # The title of another work: enTS finds both by it
+    ("drama/wilde/6.txt", "drama", "Oscar Wilde", "Text 1", 1895, "Ireland", f"{CAT}.\n\n" * 2),
 )
 # Identifier, author, years of life, title, text, meter, rhyme, tags: the poems of ECPA
 POEMS = (
@@ -101,7 +103,17 @@ POEMS = (
         list("AABB"),
         ["trochee", "tetrameter", "quatrain"],
     ),
-    ("3a", "Thomas Gray", 1716, 1771, "Cats", f"{CAT}.\n" * 14, ["-+|--+|-+"], [], ["iamb"]),
+    (
+        "3a",
+        "Thomas Gray",
+        1716,
+        1771,
+        "Cats & Birds",
+        f"{CAT}.\n" * 14,
+        ["-+|--+|-+"],
+        [],
+        ["iamb", "tetrameter"],
+    ),
 )
 # Identifier, level, title, text: the articles of OneStopEnglish
 ARTICLES = (
