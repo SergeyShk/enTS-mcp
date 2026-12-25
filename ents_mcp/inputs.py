@@ -45,6 +45,22 @@ ENTS_MODULES = (
     "ents.extractors",
     "ents.utils",
 )
+VISUALIZER_MODULES = (
+    "matplotlib.backends.backend_agg",
+    "matplotlib.figure",
+    "matplotlib.pyplot",
+    "mpl_toolkits.axes_grid1",
+    "anyts.visualizers.sentences",
+    "ents.corpus",
+    "ents.corpus.dispersion",
+    "ents.visualizers",
+    "ents.visualizers.corpus",
+    "ents.visualizers.fingerprinting",
+    "ents.visualizers.sentences",
+    "ents.visualizers.verse",
+    "ents.visualizers.vocabulary",
+    "ents.visualizers.zipf",
+)
 
 _import_lock = threading.Lock()
 _imported: set[tuple[str, ...]] = set()
@@ -90,6 +106,12 @@ def load_corpus(module: str) -> None:
         # The rhythm of the sentences, which compare_corpora takes from a lazy module of anyTS
         modules += ("anyts.visualizers.sentences",)
     load_modules(modules)
+
+
+def load_visualizers() -> None:
+    """Importing enTS and the visualizers of enTS once per process, under the same lock"""
+    load_modules(ENTS_MODULES)
+    load_modules(VISUALIZER_MODULES)
 
 
 def normalize(text: str) -> str:

@@ -55,8 +55,9 @@ FORM = (
 METER_REASON = (
     "the meter is not determined: the lines depart too far from every meter (free verse), are "
     "longer than {max_feet} feet on average (the paragraphs of prose) or the text has fewer "
-    "than {min_feet} feet; the rhyme and the endings are read by the nearest meter"
+    "than {min_feet} feet"
 )
+NEAREST_METER = "the rhyme and the endings are read by the nearest meter"
 METER_STATS = ("meter", "n_feet", "p_deviations", "p_pyrrhics")
 NO_LINES_REASON = "the text has no lines with English words"
 
@@ -140,5 +141,6 @@ def verse_group(analysis: Analysis) -> GroupResult:
     if not vs.n_lines:
         return stats, undefined_warnings(stats, NO_LINES_REASON)
     meter_reason = METER_REASON.format(max_feet=VERSE_MAX_LINE_FEET, min_feet=VERSE_MIN_FEET)
+    meter_reason += f"; {NEAREST_METER}"
     others = {name: item for name, item in stats.items() if name != "form"}
     return stats, reason_warnings(others, dict.fromkeys(METER_STATS, meter_reason))

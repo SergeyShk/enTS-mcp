@@ -35,14 +35,15 @@ def test_load_ents_concurrent(monkeypatch):
 
 
 def test_load_ents_modules(dicts):
-    """After load_ents and load_corpus the tools import no modules of enTS and anyTS outside the lock, and kwic, collocations and dispersion load no pandas and scipy.stats"""
+    """After load_ents, load_corpus and load_visualizers the tools import no modules of enTS, anyTS and matplotlib outside the lock, and kwic, collocations and dispersion load no pandas and scipy.stats"""
     code = (
         "import sys\n"
         "from ents_mcp.compare import compare_texts, keyness\n"
         "from ents_mcp.corpus import collocations, dispersion, kwic\n"
         "from ents_mcp.groups import GROUPS\n"
-        "from ents_mcp.inputs import load_corpus, load_ents\n"
+        "from ents_mcp.inputs import load_corpus, load_ents, load_visualizers\n"
         "from ents_mcp.tools import analyze_text\n"
+        "from ents_mcp.visualize import PLOTS, visualize\n"
         "def new(before, prefixes=('ents.', 'anyts.')):\n"
         "    return sorted(name for name in set(sys.modules) - before if name.startswith(prefixes))\n"
         "load_ents()\n"
@@ -64,12 +65,17 @@ def test_load_ents_modules(dicts):
         "    print(new(before))\n"
         "    if module == 'dispersion':\n"
         "        print(sorted({'pandas', 'scipy.stats'} & set(sys.modules)))\n"
+        "load_visualizers()\n"
+        "before = set(sys.modules)\n"
+        "for chart in PLOTS:\n"
+        "    visualize(chart, text, words=['seed'])\n"
+        "print(new(before, ('ents.', 'anyts.', 'matplotlib', 'mpl_toolkits')))\n"
     )
     seeds = Path(__file__).parent / "data" / "seeds.txt"
     run = subprocess.run(
         [sys.executable, "-c", code, str(seeds)], capture_output=True, text=True, check=True
     )
-    assert run.stdout.split() == ["[]"] * 7
+    assert run.stdout.split() == ["[]"] * 8
 
 
 @pytest.mark.parametrize(
