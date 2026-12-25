@@ -18,6 +18,7 @@
   <a href="https://pypi.org/project/ents-mcp/"><img src="https://img.shields.io/pypi/pyversions/ents-mcp.svg?logo=python&logoColor=FFE873" alt="Supported Python versions"></a>
   <a href="https://github.com/SergeyShk/enTS-mcp/actions/workflows/ci.yml"><img src="https://github.com/SergeyShk/enTS-mcp/actions/workflows/ci.yml/badge.svg" alt="Build"></a>
   <a href="https://github.com/SergeyShk/enTS-mcp/blob/master/LICENSE.txt"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License"></a>
+  <a href="https://glama.ai/mcp/servers/SergeyShk/enTS-mcp"><img src="https://glama.ai/mcp/servers/SergeyShk/enTS-mcp/badges/score.svg" alt="Glama score"></a>
 </p>
 
 ---
