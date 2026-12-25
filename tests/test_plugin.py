@@ -1,4 +1,4 @@
-"""The ents plugin and the marketplace: the manifents and the pinned version of the server"""
+"""The ents plugin and the marketplace: the manifests, the pinned version of the server and the install commands"""
 
 import json
 import re

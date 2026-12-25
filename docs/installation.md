@@ -18,7 +18,7 @@ Then the client configuration names `ents-mcp` instead of `uvx ents-mcp`.
     claude mcp add ents -- uvx ents-mcp
     ```
 
-    This connects the server to the current project; add `--scope user` to make it available in all projects. The `/mcp` command in a Claude Code session shows whether it is connected.
+    This connects the server to the current project; add `--scope user` to make it available in all projects. The `/mcp` command in a Claude Code session shows whether it is connected. If the first start, which downloads the package, took longer than the 30 seconds Claude Code waits, reconnect the server there.
 
 === "Claude Desktop"
 

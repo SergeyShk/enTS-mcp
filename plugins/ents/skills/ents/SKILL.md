@@ -9,13 +9,13 @@ The tools of the MCP server [enTS-mcp](https://sergeyshk.github.io/enTS-mcp/) co
 
 ## Connection
 
-The tools of the server are `analyze_text`, `kwic`, `collocations`, `dispersion`, `keyness`, `compare_texts`, `visualize`, `find_texts` (in Claude Code `mcp__ents__analyze_text` and so on, from the plugin `ents` - `mcp__plugin_ents_ents__analyze_text`). If they are missing, do not replace the measurements with an estimate by eye: suggest that the user connect the server. It needs [uv](https://docs.astral.sh/uv/getting-started/installation/), which downloads the package and Python itself.
+The tools of the server are `analyze_text`, `kwic`, `collocations`, `dispersion`, `keyness`, `compare_texts`, `visualize`, `find_texts` (in Claude Code `mcp__ents__analyze_text` and so on, from the plugin `ents` - `mcp__plugin_ents_ents__analyze_text`). If they are missing, do not replace the measurements with an estimate by eye: suggest that the user connect the server. It needs [uv](https://docs.astral.sh/uv/getting-started/installation/), which downloads the package and Python itself; only the bundle for Claude Desktop does without uv.
 
-- The plugin `ents` connects the server by itself in Claude Code and in Cowork on the user's computer. In the claude.ai chat and Claude Desktop the server of the plugin does not start: in Claude Desktop it is connected by the bundle `ents-mcp-<version>.mcpb` of the [latest release](https://github.com/SergeyShk/enTS-mcp/releases/latest) or by hand, as below. If in Claude Code the tools are missing even with the plugin, uv is most likely not installed.
+- The plugin `ents` connects the server by itself in Claude Code and in Cowork on the user's computer. In the claude.ai chat and Claude Desktop the server of the plugin does not start: in Claude Desktop it is connected by the bundle `ents-mcp-<version>.mcpb` of the [latest release](https://github.com/SergeyShk/enTS-mcp/releases/latest) or by hand, as below. If in Claude Code the tools are missing even with the plugin, either uv is not installed or the first start, which downloads the package, took longer than the 30 seconds Claude Code waits: then the user reconnects the server in `/mcp`.
 - Claude Code without the plugin: `claude mcp add ents -- uvx ents-mcp` - for the current project, `claude mcp add --scope user ents -- uvx ents-mcp` - for all projects; then start a new session.
 - Claude Desktop, Cursor and other clients: the entry `"ents": {"command": "uvx", "args": ["ents-mcp"]}` in `mcpServers` of the configuration of the client.
 
-The group `lexical` and `keyness` without a reference need the frequency dictionary, downloaded by the command `uvx ents-mcp download`. If a warning of a response says the dictionary is not downloaded, suggest this command. What is downloaded is shown by the resource `ents://data`. More - in the [documentation](https://sergeyshk.github.io/enTS-mcp/installation/).
+The group `lexical` and `keyness` without a reference need the frequency dictionary, downloaded by the command `uvx ents-mcp download`, and `find_texts` needs the datasets, downloaded by name: `uvx ents-mcp download <dataset>`. If a response says that the dictionary or a dataset is not downloaded, suggest the command as the response gives it, with the variable `ENTS_DATA_DIR` if it is there. What is downloaded is shown by the resources `ents://data` and `ents://datasets`. More - in the [documentation](https://sergeyshk.github.io/enTS-mcp/installation/).
 
 ## Which tool to call
 
@@ -34,13 +34,13 @@ The group `lexical` and `keyness` without a reference need the frequency diction
 | Whether a word runs through the whole text or sits in one place | `dispersion` |
 | How two texts or corpora differ, authorship, a text by a person or by a model | `compare_texts`, then `keyness` with the other text as the reference |
 | Show a distribution as a picture: Zipf's law, sentence lengths, places of words, the rhythm of a verse | `visualize`; show the picture to the user, draw the conclusions from the summary |
-| A reference text or corpus: the prose of a classic, the poems of a poet, articles for learners of a known level | `find_texts`, then the link `path` or `query` in `path`, `reference_path`, `a_paths`, `b_paths` (`query` in `reference_path` is one reference, in `a_paths`/`b_paths` separate texts of the corpus); the statistics of every text of a query - `analyze_text` with `per_text`; which datasets are downloaded - `ents://datasets` |
+| A reference text or corpus: the prose of a classic, the poems of a poet, articles for learners of a known level | `find_texts`, then the link `path` or `query` in `path`, `reference_path`, `a_paths`, `b_paths` (`query` in `reference_path` is one reference, in `a_paths`/`b_paths` separate texts of the corpus); the statistics of every text of a query - `analyze_text` with `per_text` |
 
 ## How to call
 
 - Pass a text from a file by its absolute path: `path`, for `keyness` also `reference_path`, for `compare_texts` - `a_paths` and `b_paths`. Do not send the content of the file in an argument.
 - Request only the groups needed: every group is a key of the response, extra ones swell it.
-- In repeated calls of `analyze_text` pass `descriptions: false`: the descriptions are known from the first response.
+- In repeated calls of `analyze_text` with the same groups pass `descriptions: false`: the descriptions are known from the first response.
 - Pass `reader_grade` (1-12) when the user names the grade of the readers, and `norms_genre: informational` for an essay, a speech, a document or popular science: the features `level_*` compare the text with what the pupils of the stage read.
 - Leave the title and the name of the author out of a poem: they count as lines of verse.
 

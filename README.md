@@ -47,7 +47,7 @@ The `lexical` group and `keyness` against the language need the frequency dictio
 uvx ents-mcp download
 ```
 
-The Claude Code plugin installs the server together with the [skill](https://sergeyshk.github.io/enTS-mcp/installation/#skill) that tells the agent how to use it:
+Instead of `claude mcp add`, the Claude Code plugin installs the server together with the [skill](https://sergeyshk.github.io/enTS-mcp/installation/#skill) that tells the agent how to use it:
 
 ```
 /plugin marketplace add SergeyShk/enTS-mcp

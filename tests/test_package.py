@@ -4,15 +4,16 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import tomllib
 import zipfile
 from pathlib import Path
 
 import pytest
 from fastmcp import Client
+from fastmcp.client.transports import PythonStdioTransport
 
 import ents_mcp
-from ents_mcp.server import mcp
 from ents_mcp.settings import Settings
 
 ROOT = Path(__file__).parents[1]
@@ -122,21 +123,25 @@ def test_bundle():
     assert manifest["license"] == PROJECT["license"]
     assert manifest["homepage"] == PROJECT["urls"]["Documentation"]
     assert manifest["repository"]["url"] == PROJECT["urls"]["Repository"]
-    assert manifest["server"]["entry_point"] == "server.py"
-    assert (bundle / manifest["server"]["entry_point"]).is_file()
     assert manifest["version"] == project["version"]
     assert project["dependencies"] == [plugin_server["args"][0]]
     assert project["requires-python"] == PROJECT["requires-python"]
-    env = manifest["server"]["mcp_config"]["env"]
-    assert env == {"ENTS_MCP_MAX_TEXT_LENGTH": "${user_config.max_text_length}"}
+    entry_point = manifest["server"]["entry_point"]
+    assert manifest["server"]["mcp_config"] == {
+        "command": "uv",
+        "args": ["run", "--directory", "${__dirname}", entry_point],
+        "env": {"ENTS_MCP_MAX_TEXT_LENGTH": "${user_config.max_text_length}"},
+    }
     assert manifest["user_config"]["max_text_length"]["default"] == Settings().max_text_length
 
 
 @pytest.mark.anyio
 async def test_bundle_tools():
-    """The manifest of the bundle lists every tool of the server"""
+    """The entry point of the bundle starts the server over stdio, the manifest lists its tools"""
     manifest = json.loads((ROOT / "mcpb" / "manifest.json").read_text(encoding="utf-8"))
-    async with Client(mcp) as client:
+    entry_point = ROOT / "mcpb" / manifest["server"]["entry_point"]
+    transport = PythonStdioTransport(entry_point, python_cmd=sys.executable, keep_alive=False)
+    async with Client(transport) as client:
         names = [tool.name for tool in await client.list_tools()]
     assert [tool["name"] for tool in manifest["tools"]] == names
 
