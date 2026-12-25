@@ -12,10 +12,15 @@ from fastmcp.client.transports import StdioTransport
 
 import ents_mcp
 from ents_mcp.datasets import datasets_status
+from ents_mcp.prompts import verse_review
+from ents_mcp.resources import data_status, readability_scales, style_norms
 from ents_mcp.server import INSTRUCTIONS, mcp
 from ents_mcp.tools import analyze_text
 
 TEXT = "The dog eats meat. The girl plays in the park."
+TEXT_ARGUMENT = (
+    "Text in English; not given - the text from the previous messages of the conversation"
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -25,6 +30,8 @@ async def test_server_info():
         assert client.server_info.name == "enTS-mcp"
         assert client.server_info.version == ents_mcp.__version__
         assert client.instructions == INSTRUCTIONS
+        # Claude Code cuts longer instructions
+        assert len(INSTRUCTIONS) <= 4096
 
 
 async def test_tools():
@@ -37,6 +44,7 @@ async def test_tools():
         "dispersion": "Dispersion of words",
         "keyness": "Keywords",
         "compare_texts": "Comparison of corpora",
+        "visualize": "Charts of a text",
         "find_texts": "Texts of the datasets",
     }
     for tool in tools.values():
@@ -47,6 +55,8 @@ async def test_tools():
         assert len(tool.description) <= 4096
     assert tools["kwic"].input_schema["required"] == ["keyword"]
     assert tools["find_texts"].input_schema["required"] == ["dataset"]
+    assert tools["visualize"].input_schema["required"] == ["chart"]
+    assert tools["visualize"].output_schema is None
     for name in ("analyze_text", "collocations", "dispersion", "keyness", "compare_texts"):
         assert "required" not in tools[name].input_schema
     measure = tools["collocations"].input_schema["properties"]["measure"]
@@ -80,12 +90,69 @@ async def test_call():
 
 
 async def test_resources(literature):
+    """Every resource is a page of Markdown, and the instructions name them all"""
+    pages = {
+        "ents://scales/readability": ("Readability scales", readability_scales),
+        "ents://scales/style": ("Norms of plain English", style_norms),
+        "ents://data": ("Data of the server", data_status),
+        "ents://datasets": ("Datasets", datasets_status),
+    }
     async with Client(mcp) as client:
-        (resource,) = await client.list_resources()
-        (content,) = await client.read_resource("ents://datasets")
-    assert (str(resource.uri), resource.title) == ("ents://datasets", "Datasets")
-    assert resource.mime_type == "text/markdown"
-    assert content.text == datasets_status()
+        resources = {str(item.uri): item for item in await client.list_resources()}
+        contents = {uri: await client.read_resource(uri) for uri in pages}
+    assert {uri: item.title for uri, item in resources.items()} == {
+        uri: title for uri, (title, _) in pages.items()
+    }
+    assert all(item.mime_type == "text/markdown" for item in resources.values())
+    for uri, (_, page) in pages.items():
+        assert [content.text for content in contents[uri]] == [page()]
+        assert uri in INSTRUCTIONS
+
+
+async def test_prompts():
+    async with Client(mcp) as client:
+        prompts = {item.name: item for item in await client.list_prompts()}
+        result = await client.get_prompt("verse_review", {"text": TEXT})
+    assert {name: item.title for name, item in prompts.items()} == {
+        "readability_review": "Readability of a text",
+        "officialese_review": "Officialese",
+        "verse_review": "Review of a poem",
+        "compare_review": "Comparison of two texts",
+    }
+    assert {
+        name: [(argument.name, argument.description) for argument in item.arguments]
+        for name, item in prompts.items()
+    } == {
+        "readability_review": [("text", TEXT_ARGUMENT)],
+        "officialese_review": [("text", TEXT_ARGUMENT)],
+        "verse_review": [("text", TEXT_ARGUMENT)],
+        "compare_review": [
+            (
+                "text_a",
+                "First text (A); not given - the text from the previous messages of the "
+                "conversation",
+            ),
+            (
+                "text_b",
+                "Second text (B); not given - the text from the previous messages of the "
+                "conversation",
+            ),
+        ],
+    }
+    assert not any(argument.required for item in prompts.values() for argument in item.arguments)
+    assert ":param" not in prompts["compare_review"].description
+    (message,) = result.messages
+    assert message.role == "user"
+    assert message.content.text == verse_review(TEXT)
+
+
+async def test_visualize_call():
+    """The image comes to the client as a PNG with the summary as text"""
+    async with Client(mcp) as client:
+        result = await client.call_tool("visualize", {"chart": "heaps", "text": TEXT * 3})
+    image, summary = result.content
+    assert image.mime_type == "image/png"
+    assert summary.text.startswith("heaps_beta: ")
 
 
 async def test_per_text_without_groups(literature):
@@ -177,7 +244,7 @@ async def test_http(tmp_path):
             except Exception:
                 await anyio.sleep(0.1)
         async with client:
-            assert len(await client.list_tools()) == 7
+            assert len(await client.list_tools()) == 8
             result = await client.call_tool("analyze_text", {"text": TEXT})
             assert result.structured_content["basic"]["n_words"]["value"] == 10
             long = await client.call_tool(
