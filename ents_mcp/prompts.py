@@ -44,17 +44,23 @@ def is_source(argument: str) -> bool:
         argument (str): Argument of the prompt
 
     Returns:
-        bool: True for one word that is an absolute path («~» and file:// allowed) or a link
+        bool: True for one line that is an absolute path («~» and file:// allowed) or a link
             ents://datasets/... (is_link)
 
     Example:
-        >>> is_source("~/letter.txt"), is_source("ents://datasets/english_literature?author=Jane Austen")
+        >>> is_source("~/My essays/letter.txt"), is_source("ents://datasets/english_literature?author=Jane Austen")
         (True, True)
         >>> is_source('"The'), is_source("The dog eats meat.")
         (False, False)
     """
-    word = argument.strip()
-    return is_link(word) or (len(word.split()) == 1 and local_path(word).is_absolute())
+    line = argument.strip()
+    if is_link(line):
+        return True
+    try:
+        return "\n" not in line and local_path(line).is_absolute()
+    except RuntimeError:
+        # A line that starts with «~» and is not a path: ~ Chapter One ~
+        return False
 
 
 def source(text: str) -> str:

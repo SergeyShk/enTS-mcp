@@ -49,6 +49,7 @@ VISUALIZER_MODULES = (
     "matplotlib.backends.backend_agg",
     "matplotlib.figure",
     "matplotlib.pyplot",
+    "mpl_toolkits.axes_grid1",
     "anyts.visualizers.sentences",
     "ents.corpus",
     "ents.corpus.dispersion",

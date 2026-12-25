@@ -69,7 +69,7 @@ def test_load_ents_modules(dicts):
         "before = set(sys.modules)\n"
         "for chart in PLOTS:\n"
         "    visualize(chart, text, words=['seed'])\n"
-        "print(new(before, ('ents.', 'anyts.', 'matplotlib')))\n"
+        "print(new(before, ('ents.', 'anyts.', 'matplotlib', 'mpl_toolkits')))\n"
     )
     seeds = Path(__file__).parent / "data" / "seeds.txt"
     run = subprocess.run(

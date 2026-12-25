@@ -115,6 +115,7 @@ def test_compare_one_text(arguments, given, missing, truncated):
     "argument",
     [
         "~/letters/letter.txt",
+        "~/My letters/a letter.txt",
         "ents://datasets/one_stop_english/12",
         "ents://datasets/english_literature?author=Jane Austen",
     ],
@@ -124,6 +125,12 @@ def test_text_source(prompt, argument):
     message = prompt(f" {argument} ")
     assert message.endswith(SOURCE.format(source=argument))
     assert "came incomplete" not in message
+
+
+@pytest.mark.parametrize("text", ["~ Chapter One ~", "~/letter.txt\nThe second line"])
+def test_text_not_source(text):
+    """A line that starts with a tilde and is not a path and a text of several lines are texts"""
+    assert readability_review(text).endswith(f"Text:\n\n{text}")
 
 
 def test_compare_sources():

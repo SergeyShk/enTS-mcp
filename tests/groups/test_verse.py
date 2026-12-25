@@ -5,6 +5,7 @@ from ents_mcp.analysis import UNDEFINED_PREFIX, Analysis, clean
 from ents_mcp.groups.verse import (
     MAX_SCHEME,
     METER_REASON,
+    NEAREST_METER,
     NO_LINES_REASON,
     VERSE_NOTES,
     stanza_scheme,
@@ -14,7 +15,7 @@ from tests.conftest import SONNET, TYGER
 
 UNDEFINED_METER = (
     f"{UNDEFINED_PREFIX}meter, n_feet, p_deviations, p_pyrrhics - "
-    f"{METER_REASON.format(max_feet=8, min_feet=6)}"
+    f"{METER_REASON.format(max_feet=8, min_feet=6)}; {NEAREST_METER}"
 )
 
 
