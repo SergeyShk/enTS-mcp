@@ -1,8 +1,9 @@
+import json
 import math
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from functools import cached_property
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, Self
 
 if TYPE_CHECKING:
     from anyseg import Document
@@ -16,6 +17,42 @@ SIGNIFICANT_DIGITS = 4
 NO_WORDS_WARNING = "The group {group} is not computed: the text has no words, and numbers are not counted as words"
 UNDEFINED_PREFIX = "Undefined on this text: "
 OTHER_REASON = "the value is undefined on such a text"
+# Characters of the lines or rows of a response in JSON
+RESPONSE_BUDGET = 40_000
+
+
+class StatsWarning(str):
+    """
+    Warning about some of the statistics of a group
+
+    Arguments:
+        template (str): Text, with {names} in place of the names of the statistics if it lists them
+        names (Iterable[str]): Statistics the warning is about
+
+    Methods:
+        only: The warning about the statistics of a list
+
+    Example:
+        >>> warning = StatsWarning("Undefined: {names} - the text is short", ["hdd", "mtld"])
+        >>> warning
+        'Undefined: hdd, mtld - the text is short'
+        >>> warning.only(["mtld", "ttr"]), warning.only(["ttr"])
+        ('Undefined: mtld - the text is short', None)
+    """
+
+    template: str
+    names: tuple[str, ...]
+
+    def __new__(cls, template: str, names: Iterable[str]) -> Self:
+        names = tuple(names)
+        warning = super().__new__(cls, template.replace("{names}", ", ".join(names)))
+        warning.template, warning.names = template, names
+        return warning
+
+    def only(self, keys: Iterable[str]) -> "StatsWarning | None":
+        """The warning about those of its statistics that are in keys; None - there are none"""
+        names = [name for name in self.names if name in keys]
+        return StatsWarning(self.template, names) if names else None
 
 
 @dataclass(frozen=True)
@@ -151,7 +188,7 @@ def undefined_warnings(stats: dict[str, dict[str, Any]], reason: str) -> list[st
     names = [name for name, item in stats.items() if item["value"] is None]
     if not names:
         return []
-    return [f"{UNDEFINED_PREFIX}{', '.join(names)} - {reason}"]
+    return [StatsWarning(f"{UNDEFINED_PREFIX}{{names}} - {reason}", names)]
 
 
 def reason_warnings(
@@ -198,3 +235,26 @@ def plural(count: int, noun: str) -> str:
         ('1 word', '250 words')
     """
     return f"{count} {noun}{'' if count == 1 else 's'}"
+
+
+def within_budget(rows: list[dict[str, Any]], budget: int) -> list[dict[str, Any]]:
+    """
+    First rows of a response that fit a number of characters, at least one
+
+    Arguments:
+        rows (list[dict[str, Any]]): Rows
+        budget (int): Largest number of characters of the rows in JSON
+
+    Returns:
+        list[dict[str, Any]]: First rows
+
+    Example:
+        >>> within_budget([{"word": "cat"}, {"word": "dog"}, {"word": "bird"}], 32)
+        [{'word': 'cat'}, {'word': 'dog'}]
+    """
+    size = 0
+    for number, row in enumerate(rows):
+        size += len(json.dumps(row, ensure_ascii=False))
+        if number and size > budget:
+            return rows[:number]
+    return rows

@@ -99,6 +99,25 @@ def test_prepare_text(monkeypatch):
     assert prepare_text("a" * 11, check=False) == "a" * 11
 
 
+@pytest.mark.parametrize(
+    ("label", "parameter"),
+    [("Text", "path"), ("Reference", "reference_path"), ("Corpus B", "b_paths")],
+)
+def test_prepare_text_link(label, parameter):
+    """A link to a dataset in a text argument is an error: analysed as a text it would give a few words"""
+    for link in (
+        "ents://datasets/one_stop_english/12",
+        "ents://datasets/english_literature?author=Jane Austen",
+    ):
+        with pytest.raises(ToolError) as info:
+            prepare_text(f" {link}\n", label)
+        assert (
+            str(info.value)
+            == f"{label}: {link} is a link to a dataset, not a text: pass it in {parameter}"
+        )
+        assert prepare_text(f"See {link}") == f"See {link}"
+
+
 def test_prepare_text_surrogate():
     with pytest.raises(ToolError, match=r"^Text is damaged: it has lone UTF-16 surrogate"):
         prepare_text("Hello \ud800 world")

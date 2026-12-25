@@ -1,4 +1,3 @@
-import json
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from itertools import chain
@@ -9,9 +8,9 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal
 from fastmcp.exceptions import ToolError
 from pydantic import Field
 
-from .analysis import clean
+from .analysis import RESPONSE_BUDGET, clean, within_budget
 from .errors import ents_errors
-from .inputs import PATH, TEXT, load_corpus, read_source
+from .inputs import PATH, TEXT, load_corpus, read_sources
 from .language import language_warnings, morph_analyzer
 
 if TYPE_CHECKING:
@@ -40,7 +39,6 @@ COLLOCATION_MEASURES = {
 # The ending of the dog's, a word of its own in Universal Dependencies
 POSSESSIVE = ("PART", "'s")
 KWIC_LIMIT = 500
-KWIC_BUDGET = 40_000
 DISPERSION_FIELDS = (
     "dp",
     "dp_norm",
@@ -194,13 +192,14 @@ def one_word(
     return max(known, key=known.__getitem__)
 
 
-def dispersion_warnings(found: Sequence["Dispersion"], parts: int) -> list[str]:
+def dispersion_warnings(found: Sequence["Dispersion"], parts: int, tip: str = "") -> list[str]:
     """
     Warnings about the words whose measures of dispersion say nothing
 
     Arguments:
         found (list[Dispersion]): Dispersion of the words by enTS
         parts (int): Number of the parts of the text
+        tip (str): Advice for the words less frequent than the parts, with its separator
 
     Returns:
         list[str]: The words absent from the text and the words less frequent than the parts
@@ -214,7 +213,7 @@ def dispersion_warnings(found: Sequence["Dispersion"], parts: int) -> list[str]:
         warnings.append(
             f"The frequency of the words is below the number of parts ({parts}): "
             f"{', '.join(rare)}. Such a word cannot get into every part, and the measures of "
-            "dispersion show concentration even with the most even spread; for them decrease parts"
+            f"dispersion show concentration even with the most even spread{tip}"
         )
     return warnings
 
@@ -237,29 +236,31 @@ def kwic(
 ) -> dict[str, Any]:
     """Find every occurrence of a word or a phrase in a text with its context (KWIC concordance).
 
-    Use it to see how a word is used in the text and to quote it exactly. Words are compared ignoring case; a contraction is one word (do does not find don't); with by_lemma - by the lemmas of enMorph in the context of the sentence, a contraction by the lemma of any of its words (be finds it's, not finds don't), and a word of the query by any lemma of its usual analyses: leaves finds the forms of both leave and leaf. A phrase does not run across the end of a sentence, and a contraction is one word in it too: with by_lemma do not know does not find don't know, don't know does.
+    Use it to see how a word is used in the text and to quote it exactly. Words are compared ignoring case; a contraction is one word (do does not find don't); with by_lemma - by the lemmas of enMorph in the context of the sentence, a contraction by the lemma of any of its words (be finds it's, not finds don't), and a word of the query by any lemma of its usual analyses: leaves finds the forms of both leave and leaf. A phrase does not run across the end of a sentence, and a contraction is one word in it too: with by_lemma do not know does not find don't know, don't know does. The texts of a query link ents://datasets/...?<filters> are searched one by one: the context does not run into the next text.
 
-    The result has "n_matches" - the number of occurrences, and "matches" - the lines in the order of the text: the left context "left", the occurrence "keyword" as written in the text and the right context "right". The lines are limited by the parameter limit and by about 40 thousand characters of the response in all. The key "warnings" lists the warnings: a text not in English, not all occurrences shown.
+    The result has "n_matches" - the number of occurrences, and "matches" - the lines in the order of the text: the left context "left", the occurrence "keyword" as written in the text and the right context "right"; a line of a query link with several texts also has the link "path" and the title "title" of its text. The lines are limited by the parameter limit and by about 40 thousand characters of the response in all. The key "warnings" lists the warnings: a text not in English, not all occurrences shown.
     """
     load_corpus("kwic")
     from ents.corpus import kwic as ents_kwic
 
-    text = read_source(text, path)
-    warnings = language_warnings(text)
+    sources = read_sources(text, path)
+    warnings = language_warnings("\n\n".join(source.text for source in sources))
     with ents_errors():
-        lines = ents_kwic(text, keyword, window=window, by_lemma=by_lemma)
-    matches: list[dict[str, str]] = []
-    size = 0
-    for line in lines[:limit]:
-        match = {"left": line.left, "keyword": line.keyword, "right": line.right}
-        size += len(json.dumps(match, ensure_ascii=False))
-        if matches and size > KWIC_BUDGET:
-            break
-        matches.append(match)
+        lines = [
+            (source, line)
+            for source in sources
+            for line in ents_kwic(source.text, keyword, window=window, by_lemma=by_lemma)
+        ]
+    matches = [
+        ({"path": source.link, "title": source.title} if len(sources) > 1 else {})
+        | {"left": line.left, "keyword": line.keyword, "right": line.right}
+        for source, line in lines[:limit]
+    ]
+    matches = within_budget(matches, RESPONSE_BUDGET)
     if len(matches) < min(limit, len(lines)):
         warnings.append(
             f"Occurrences: {len(lines)}, the first {len(matches)} are shown: the response is "
-            f"limited to {KWIC_BUDGET} characters of lines; decrease window to see more lines"
+            f"limited to {RESPONSE_BUDGET} characters of lines; decrease window to see more lines"
         )
     elif len(lines) > limit:
         more = (
@@ -319,21 +320,23 @@ def collocations(
 ) -> dict[str, Any]:
     """Find the collocations of a text - pairs of words that occur together more often than by chance.
 
-    Use it for set phrases, terminology and the company of a word (the parameter node; side - only the words before or after it). A pair is ordered: the right word stands at most window words after the left one. The lemmas are those of enMorph in the context of the sentence, as kwic finds them with by_lemma: a contraction is the lemmas of its words (don't - do, not), a possessive is its noun (the dog's - dog), and node goes by the lemma its form has most often in the text. With lemmatize=false a contraction is one word.
+    Use it for set phrases, terminology and the company of a word (the parameter node; side - only the words before or after it). A pair is ordered: the right word stands at most window words after the left one. The lemmas are those of enMorph in the context of the sentence, as kwic finds them with by_lemma: a contraction is the lemmas of its words (don't - do, not), a possessive is its noun (the dog's - dog), and node goes by the lemma its form has most often in the text. With lemmatize=false a contraction is one word. The texts of a query link ents://datasets/...?<filters> are read separately: a pair is not made of the words of two texts.
 
     The result has "n_words" - the number of words of the text, "measure" - the measure and how to read it, and "collocations" - the pairs by decreasing measure: the left word "left", the right word "right", their frequencies "freq_left" and "freq_right", the frequency of the pair "freq_pair" and the value of the measure "score". freq_pair is the number of pairs of positions where the right word stands in the window after the left one: a word repeated in the window gives several pairs, so freq_pair can exceed the frequency of a word, and such a pair is a repetition, not a set phrase. The key "warnings" lists the warnings: a text not in English, the word node is not in the text, no pairs of such frequency.
     """
     load_corpus("collocations")
     from ents.corpus import collocations as ents_collocations
 
-    text = read_source(text, path)
-    warnings = language_warnings(text)
+    sources = read_sources(text, path)
+    warnings = language_warnings("\n\n".join(source.text for source in sources))
     with ents_errors():
-        pairs = list(chain.from_iterable(read_words(text, lemmatize)))
-        words = [word.lower() for _, word in pairs]
-        node_word = None if node is None else one_word(node, lemmatize, form_lemmas(pairs))
+        texts = [list(chain.from_iterable(read_words(item.text, lemmatize))) for item in sources]
+        by_text = [[word.lower() for _, word in pairs] for pairs in texts]
+        node_word = None
+        if node is not None:
+            node_word = one_word(node, lemmatize, form_lemmas(chain.from_iterable(texts)))
         found = ents_collocations(
-            words,
+            by_text,
             window=window,
             measure=measure,
             min_freq=min_freq,
@@ -341,6 +344,7 @@ def collocations(
             top_n=top_n,
             side=side,
         )
+    words = list(chain.from_iterable(by_text))
     if node is not None and node_word not in words:
         shown = node_word if node_word == node.strip().lower() else f"{node} ({node_word})"
         warnings.append(f"The word is not in the text: {shown}")
@@ -382,7 +386,12 @@ def dispersion(
     ] = None,
     parts: Annotated[
         int,
-        Field(description="Number of parts of the text of about equal size", ge=2, le=100),
+        Field(
+            description="Number of parts of the text of about equal size; for a query link "
+            "ents://datasets/...?<filters> its texts are the parts",
+            ge=2,
+            le=100,
+        ),
     ] = 10,
     lemmatize: Annotated[
         bool, Field(description="Compare lemmas: the forms of a word count as one word")
@@ -394,7 +403,7 @@ def dispersion(
 ) -> dict[str, Any]:
     """Measure how evenly words are spread over a text (Gries's dispersion).
 
-    Use it to tell a word that runs through the whole text from a word gathered in one place: frequency does not tell them apart. The text is divided into the given number of parts of about equal size. With lemmatize a contraction is the lemmas of its words (don't - do, not), as in collocations, and a word of the query goes by the lemma its form has most often in the text: "word" in the result is that lemma.
+    Use it to tell a word that runs through the whole text from a word gathered in one place: frequency does not tell them apart. The text is divided into the given number of parts of about equal size, and the texts of a query link ents://datasets/...?<filters> are the parts themselves, so the measure shows whether a word runs through the texts of the corpus. With lemmatize a contraction is the lemmas of its words (don't - do, not), as in collocations, and a word of the query goes by the lemma its form has most often in the text: "word" in the result is that lemma.
 
     The result has "n_words" - the number of words of the text, "n_parts" - the number of parts, and "words" - the words in the order of the query or by decreasing frequency, with the frequency "freq" and the measures of dispersion:
     - dp: Gries's deviation of proportions DP, the main measure; 0 - the word is spread in proportion to the sizes of the parts, the largest value of about 1 - 1/n_parts - every occurrence in one part.
@@ -408,26 +417,31 @@ def dispersion(
     load_corpus("dispersion")
     from ents.corpus import dispersion as ents_dispersion
 
-    text = read_source(text, path)
-    warnings = language_warnings(text)
+    sources = read_sources(text, path)
+    warnings = language_warnings("\n\n".join(source.text for source in sources))
     with ents_errors():
-        pairs = list(chain.from_iterable(read_words(text, lemmatize)))
-        sequence = [word.lower() for _, word in pairs]
-        table = ents_dispersion(sequence, parts=parts)
+        texts = [list(chain.from_iterable(read_words(item.text, lemmatize))) for item in sources]
+        sequence = [word.lower() for _, word in chain.from_iterable(texts)]
+        sizes: int | list[int] = parts
+        if len(sources) > 1:
+            sizes = [len(pairs) for pairs in texts if pairs]
+        table = ents_dispersion(sequence, parts=sizes)
         if words:
             by_word = {item.word: item for item in table}
-            lemmas = form_lemmas(pairs)
+            lemmas = form_lemmas(chain.from_iterable(texts))
             targets = dict.fromkeys(one_word(word, lemmatize, lemmas) for word in words)
             found = [
-                by_word.get(target) or ents_dispersion(sequence, parts=parts, word=target)[0]
+                by_word.get(target) or ents_dispersion(sequence, parts=sizes, word=target)[0]
                 for target in targets
             ]
         else:
             found = table[:top_n]
-    warnings += dispersion_warnings(found, parts)
+    n_parts = parts if isinstance(sizes, int) else len(sizes)
+    tip = "; for them decrease parts" if isinstance(sizes, int) else ""
+    warnings += dispersion_warnings(found, n_parts, tip)
     return {
         "n_words": len(sequence),
-        "n_parts": parts,
+        "n_parts": n_parts,
         "words": [
             {"word": item.word, "freq": item.freq}
             | {field: clean(getattr(item, field)) for field in DISPERSION_FIELDS}

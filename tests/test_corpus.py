@@ -66,7 +66,7 @@ def test_kwic_max_limit(monkeypatch):
 
 def test_kwic_budget(monkeypatch):
     """The size of the response is limited: fewer lines than limit, and the warning advises a smaller window"""
-    monkeypatch.setattr("ents_mcp.corpus.KWIC_BUDGET", 40)
+    monkeypatch.setattr("ents_mcp.corpus.RESPONSE_BUDGET", 40)
     result = kwic("cat", TEXT, by_lemma=True, window=3)
     assert 1 <= len(result["matches"]) < 4
     assert result["warnings"] == [
@@ -79,7 +79,7 @@ def test_kwic_budget_json(monkeypatch):
     """The budget counts the lines as JSON, with the keys and the quotes"""
     lines = kwic("cat", TEXT, by_lemma=True, window=3)["matches"]
     sizes = [len(json.dumps(line, ensure_ascii=False)) for line in lines]
-    monkeypatch.setattr("ents_mcp.corpus.KWIC_BUDGET", sizes[0] + sizes[1])
+    monkeypatch.setattr("ents_mcp.corpus.RESPONSE_BUDGET", sizes[0] + sizes[1])
     assert kwic("cat", TEXT, by_lemma=True, window=3)["matches"] == lines[:2]
 
 
@@ -295,6 +295,39 @@ def test_one_word():
         ToolError, match=r"""^One word is needed, got "don't": it is read as do, not$"""
     ):
         one_word("don't", lemmatize=True)
+
+
+def test_kwic_query_texts(literature):
+    """The texts of a query link are searched apart: a line names its text"""
+    result = kwic("birds", path="ents://datasets/english_literature?author=austen", window=3)
+    assert result["n_matches"] == 2 + 12
+    first, second, third = result["matches"][:3]
+    assert (first["title"], second["title"], third["title"]) == ("Text 1", "Text 1", "Text 2")
+    assert first["path"] == "ents://datasets/english_literature/0"
+    assert second["right"] == ""
+    assert third["left"] == "cat watched the"
+    assert "path" not in kwic("cat", TEXT)["matches"][0]
+    line = kwic("birds", path="ents://datasets/english_literature/0")["matches"][0]
+    assert "path" not in line
+
+
+def test_dispersion_query_texts(literature):
+    """The parts of the dispersion of a query link are its texts"""
+    result = dispersion(
+        path="ents://datasets/english_literature?genre=prose", words=["cat", "dog"], parts=5
+    )
+    assert result["n_parts"] == 4
+    assert result["words"][0]["freq"] == 2 + 12 + 3 + 4
+    assert result["words"][0]["dp"] == 0
+    assert result["warnings"] == ["The words are not in the text: dog"]
+    assert dispersion(TEXT, parts=2)["n_parts"] == 2
+
+
+def test_dispersion_query_rare(literature):
+    """The parts of a query link are given by its texts: the warning does not advise fewer parts"""
+    (warning,) = dispersion(path="ents://datasets/english_literature", words=["tyger"])["warnings"]
+    assert warning.startswith("The frequency of the words is below the number of parts (6): tyger")
+    assert warning.endswith("even with the most even spread")
 
 
 def test_language_warnings():

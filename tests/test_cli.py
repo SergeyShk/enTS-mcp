@@ -127,13 +127,31 @@ def test_download(downloads, runs, capsys, data_dir):
     assert runs == []
 
 
+def test_download_names(downloads, capsys, monkeypatch, literature):
+    """Names download their dictionaries and datasets"""
+    fetched = []
+    monkeypatch.setattr(
+        "ents.datasets.OneStopEnglish.download", lambda self, force=False: fetched.append(force)
+    )
+    main(["download", "freq_dict", "one_stop_english", "english_literature"])
+    assert capsys.readouterr().out.splitlines()[1:] == [
+        "The frequency dictionary of Google Books Ngram: downloading...",
+        "The frequency dictionary of Google Books Ngram: downloaded",
+        "The dataset one_stop_english: downloading...",
+        "The dataset one_stop_english: downloaded",
+        "The dataset english_literature: already downloaded",
+    ]
+    assert downloads == [False]
+    assert fetched == [False]
+
+
 def test_download_unknown(capsys, downloads):
     with pytest.raises(SystemExit) as info:
         main(["download", "freq_dict", "sonnets"])
     assert info.value.code == 2
     assert capsys.readouterr().err.splitlines()[-1] == (
         "ents-mcp download: error: argument DATA: invalid choice: 'sonnets' (choose from "
-        "freq_dict)"
+        "freq_dict, english_literature, eighteenth_century_poetry, one_stop_english)"
     )
     assert downloads == []
 

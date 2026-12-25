@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -64,3 +65,109 @@ def dicts(data_dir):
     rows += ["\t".join(map(str, row)) for row in FREQ_ROWS]
     path.joinpath(FILENAME).write_text("\n".join(rows) + "\n", encoding="utf-8")
     return data_dir / "dicts"
+
+
+AUSTEN = "Jane Austen"
+POE = "Edgar Allan Poe"
+# File, genre, author, title, year, country, text: the list of works of EnglishLiterature
+LITERATURE = (
+    ("prose/austen/1.txt", "prose", AUSTEN, "Text 1", 1811, "England", f"{CAT}. " * 2),
+    ("prose/austen/2.txt", "prose", AUSTEN, "Text 2", 1813, "England", f"{CAT}. " * 12),
+    ("prose/poe/3.txt", "prose", POE, "Text 3", 1838, "United States", f"{CAT}. " * 3),
+    ("prose/poe/4.txt", "prose", POE, "Text 4", 1841, "United States", f"{CAT}. " * 4),
+    ("poems/blake/5.txt", "poems", "William Blake", "Poetry", 1794, "England", TYGER),
+    # The title of another work: enTS finds both by it
+    ("drama/wilde/6.txt", "drama", "Oscar Wilde", "Text 1", 1895, "Ireland", f"{CAT}.\n\n" * 2),
+)
+# Identifier, author, years of life, title, text, meter, rhyme, tags: the poems of ECPA
+POEMS = (
+    (
+        "1a",
+        "William Shakespeare",
+        1564,
+        1616,
+        "Sonnet 18",
+        SONNET,
+        ["-+|-+|-+|-+|-+"],
+        list("ABABCDCDEFEFGG"),
+        ["iamb", "pentameter", "sonnet"],
+    ),
+    (
+        "2a",
+        "William Blake",
+        1757,
+        1827,
+        "The Tyger",
+        TYGER,
+        ["+-|+-|+-|+"],
+        list("AABB"),
+        ["trochee", "tetrameter", "quatrain"],
+    ),
+    (
+        "3a",
+        "Thomas Gray",
+        1716,
+        1771,
+        "Cats & Birds",
+        f"{CAT}.\n" * 14,
+        ["-+|--+|-+"],
+        [],
+        ["iamb", "tetrameter"],
+    ),
+)
+# Identifier, level, title, text: the articles of OneStopEnglish
+ARTICLES = (
+    ("elementary/Cats", "elementary", "Cats", f"{CAT}.\n" * 2),
+    ("intermediate/Cats", "intermediate", "Cats", f"{CAT}.\n" * 3),
+    ("advanced/Cats", "advanced", "Cats", f"{CAT}.\n" * 4),
+)
+
+
+@pytest.fixture
+def records_cache():
+    """The records read from the data directory of another test are forgotten"""
+    from ents_mcp.datasets import _records
+
+    _records.cache_clear()
+    yield
+    _records.cache_clear()
+
+
+def write_jsonl(path, fields, rows):
+    """A dataset of one JSONL file"""
+    path.parent.mkdir(parents=True)
+    lines = [json.dumps(dict(zip(fields, row, strict=True))) for row in rows]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+@pytest.fixture
+def literature(data_dir, records_cache):
+    """The dataset EnglishLiterature in the format of enTS: the list of works and a short text each"""
+    from ents.datasets.english_literature import METADATA, NAME, VERSION
+
+    root = data_dir / "texts" / f"{NAME}_v{VERSION}"
+    rows = ["file\tgenre\tauthor\ttitle\tyear_from\tyear_to\tcountry\tbook\tcommit"]
+    for file, genre, author, title, year, country, text in LITERATURE:
+        root.joinpath(file).parent.mkdir(parents=True, exist_ok=True)
+        root.joinpath(file).write_text(text, encoding="utf-8")
+        rows.append("\t".join((file, genre, author, title, str(year), str(year), country, "", "")))
+    root.joinpath(METADATA).write_text("\n".join(rows) + "\n", encoding="utf-8")
+    return root
+
+
+@pytest.fixture
+def poetry(data_dir, records_cache):
+    """The dataset EighteenthCenturyPoetry in the format of enTS: one file of the poems"""
+    from ents.datasets.eighteenth_century_poetry import FILENAME, NAME, VERSION
+
+    fields = ("id", "author", "birth", "death", "title", "text", "meter", "rhyme", "tags")
+    write_jsonl(data_dir / "texts" / f"{NAME}_v{VERSION}" / FILENAME, fields, POEMS)
+
+
+@pytest.fixture
+def articles(data_dir, records_cache):
+    """The dataset OneStopEnglish in the format of enTS: one file of the articles"""
+    from ents.datasets.one_stop_english import FILENAME, NAME, VERSION
+
+    path = data_dir / "texts" / f"{NAME}_v{VERSION}" / FILENAME
+    write_jsonl(path, ("id", "level", "title", "text"), ARTICLES)

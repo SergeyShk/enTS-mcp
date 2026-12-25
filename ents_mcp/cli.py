@@ -2,9 +2,11 @@ import argparse
 import sys
 from collections.abc import Sequence
 from importlib.metadata import version
+from typing import Any
 
 from . import __version__
 from .data import FREQ_DICT_TITLE, freq_dict
+from .datasets import DATASETS, is_downloaded, open_dataset
 from .inputs import restrict_files
 from .server import mcp
 from .settings import Settings
@@ -63,18 +65,21 @@ def main(argv: Sequence[str] | None = None) -> None:
     commands = parser.add_subparsers(dest="command", title="commands", metavar="COMMAND")
     download_parser = commands.add_parser(
         "download",
-        help="download the dictionary of the group lexical and of the keywords",
+        help="download the dictionary of the group lexical and the datasets of find_texts",
         prog="ents-mcp download",
         description="Downloads the data of enTS to the data directory (ENTS_DATA_DIR if it is "
         "set, otherwise the user data directory). Without arguments - all the dictionaries: "
         "the frequency dictionary of Google Books Ngram freq_dict (0.9 MB, 3 MB on disk) for "
-        "the group lexical and the tool keyness",
+        "the group lexical and the tool keyness. The datasets of find_texts are downloaded by "
+        "name: english_literature (27 MB, 94 MB on disk), eighteenth_century_poetry (4.6 MB, 15 MB "
+        "on disk) and one_stop_english (0.4 MB, 2 MB on disk)",
     )
     download_parser.add_argument(
         "data",
         nargs="*",
         metavar="DATA",
-        help=f"dictionaries {', '.join(DICTIONARIES)}; all of them by default",
+        help=f"dictionaries {', '.join(DICTIONARIES)} or datasets {', '.join(DATASETS)}; all "
+        "the dictionaries by default",
     )
     download_parser.add_argument(
         "--force", action="store_true", help="download again even if the data are downloaded"
@@ -88,11 +93,11 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error(str(error))
     try:
         if args.command == "download":
+            known = (*DICTIONARIES, *DATASETS)
             for name in args.data:
-                if name not in DICTIONARIES:
+                if name not in known:
                     download_parser.error(
-                        f"argument DATA: invalid choice: {name!r} (choose from "
-                        f"{', '.join(DICTIONARIES)})"
+                        f"argument DATA: invalid choice: {name!r} (choose from {', '.join(known)})"
                     )
             download(args.data, force=args.force)
         elif args.transport == "http":
@@ -113,7 +118,7 @@ def main(argv: Sequence[str] | None = None) -> None:
 
 def download(names: Sequence[str] = (), force: bool = False) -> None:
     """
-    Downloading the dictionaries of the statistic groups
+    Downloading the dictionaries of the statistic groups and the datasets of find_texts
 
     Description:
         Without names all the dictionaries are downloaded. What is downloaded
@@ -122,7 +127,7 @@ def download(names: Sequence[str] = (), force: bool = False) -> None:
         the code 1 after trying all of them
 
     Arguments:
-        names (Sequence[str]): Dictionaries; empty - all of them
+        names (Sequence[str]): Dictionaries and datasets; empty - all the dictionaries
         force (bool): Download again even if the data are downloaded
     """
     from ents import EntsError
@@ -130,14 +135,19 @@ def download(names: Sequence[str] = (), force: bool = False) -> None:
     print(f"Data directory: {Settings.from_env().data_dir}")
     failed = False
     for name in dict.fromkeys(names or DICTIONARIES):
-        title, open_dictionary = DICTIONARIES[name]
-        dictionary = open_dictionary()
-        if dictionary.filepath and not force:
+        item: Any
+        if name in DICTIONARIES:
+            title, open_dictionary = DICTIONARIES[name]
+            item = open_dictionary()
+            done = bool(item.filepath)
+        else:
+            title, item, done = f"The dataset {name}", open_dataset(name), is_downloaded(name)
+        if done and not force:
             print(f"{title}: already downloaded")
             continue
         print(f"{title}: downloading...", flush=True)
         try:
-            dictionary.download(force=force)
+            item.download(force=force)
         except (EntsError, OSError) as error:
             # The message of an enTS download often has the cause already: it is not printed twice
             reason = error.__cause__

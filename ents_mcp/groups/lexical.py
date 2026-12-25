@@ -1,6 +1,13 @@
 from typing import Any
 
-from ..analysis import NO_WORDS_WARNING, Analysis, GroupResult, reason_warnings, stat
+from ..analysis import (
+    NO_WORDS_WARNING,
+    Analysis,
+    GroupResult,
+    StatsWarning,
+    reason_warnings,
+    stat,
+)
 from ..data import FREQ_DICT_TITLE, freq_dict, missing_warning
 
 CONTENT_WORDS = "nouns, proper nouns, adjectives, verbs and adverbs"
@@ -100,7 +107,7 @@ def lexical_group(analysis: Analysis) -> GroupResult:
         stats[name] = stat(value, ": ".join(filter(None, (title, LEXICAL_NOTES.get(name)))))
     warnings = []
     if missing:
-        consequence = f"the metrics {', '.join(missing)} are not computed"
-        warnings.append(missing_warning(FREQ_DICT_TITLE, consequence))
+        template = missing_warning(FREQ_DICT_TITLE, "the metrics {names} are not computed")
+        warnings.append(StatsWarning(template, missing))
     computed = {name: item for name, item in stats.items() if name not in missing}
     return stats, warnings + reason_warnings(computed, LEXICAL_REASONS)
