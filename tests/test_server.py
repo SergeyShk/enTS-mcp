@@ -44,6 +44,13 @@ async def test_tools():
         "basic",
         "readability",
         "diversity",
+        "morph",
+        "phon",
+        "cohesion",
+        "style",
+        "lexical",
+        "verse",
+        "syntax",
         "unadapted_readability",
     ]
     assert groups["default"] == ["basic", "readability"]
@@ -67,7 +74,8 @@ async def test_call():
         ({"text": TEXT, "groups": []}, "at least 1 item"),
         (
             {"text": TEXT, "groups": ["unknown"]},
-            "Input should be 'basic', 'readability', 'diversity' or 'unadapted_readability'",
+            "Input should be 'basic', 'readability', 'diversity', 'morph', 'phon', 'cohesion', "
+            "'style', 'lexical', 'verse', 'syntax' or 'unadapted_readability'",
         ),
     ],
 )
