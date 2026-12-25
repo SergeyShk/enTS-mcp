@@ -62,7 +62,7 @@ jobs:
         uses: docker/setup-qemu-action@v4.4.0
       - name: Setup Buildx
         uses: docker/setup-buildx-action@v4.4.1
-      # A release only, without the dev versions; without the attestations GHCR shows as nameless versions
+      # Without the attestations, which GHCR shows as nameless versions
       - name: Build and push image
         run: >-
           docker buildx build --platform linux/amd64,linux/arm64 --provenance=false --sbom=false
