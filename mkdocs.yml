@@ -6,10 +6,23 @@ repo_url: https://github.com/SergeyShk/enTS-mcp
 nav:
     - Home:
       - About: index.md
+      - Installation: installation.md
       - Authors: authors.md
+    - Tools:
+      - Overview: tools/index.md
+      - Text statistics: tools/analyze_text.md
+      - KWIC concordance: tools/kwic.md
+      - Collocations: tools/collocations.md
+      - Word dispersion: tools/dispersion.md
+      - Keywords: tools/keyness.md
+      - Corpus comparison: tools/compare_texts.md
+      - Text charts: tools/visualize.md
+      - Dataset texts: tools/find_texts.md
+    - Resources and prompts: resources.md
 
 theme:
   name: material
+  favicon: img/favicon.png
   language: en
   palette:
     - media: "(prefers-color-scheme: light)"
@@ -47,6 +60,7 @@ plugins:
       cards_layout_options:
         background_color: "#ffffff"
         color: "#2e7d32"
+        logo: docs/img/favicon.png
         font_family: Source Sans 3
 
 extra:
