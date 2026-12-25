@@ -1052,7 +1052,7 @@
 <span class="w">    </span><span class="p">}</span>
 <span class="w">  </span><span class="p">],</span>
 <span class="w">  </span><span class="nt">"warnings"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
-<span class="w">    </span><span class="s2">"No difference is significant after Holm's correction (p_holm &lt; 0.05): windows in A: 2, in B: 2. It needs more texts; Cliff's delta on so few windows is a rough estimate"</span><span class="p">,</span>
+<span class="w">    </span><span class="s2">"No difference is significant after Holm's correction (p_holm &lt; 0.05): windows in A: 2, in B: 2. So few windows do not show that the corpora are alike: it needs more texts, and Cliff's delta is a rough estimate"</span><span class="p">,</span>
 <span class="w">    </span><span class="s2">"Beyond top_n there are 48 more features with the same absolute Cliff's delta 1.0: with equal delta the features are ordered by the relative difference of the medians; top_n gives more features"</span>
 <span class="w">  </span><span class="p">]</span>
 <span class="p">}</span>
@@ -1191,7 +1191,7 @@
 <tr>
 <td style="text-align: left;"><code>warnings</code></td>
 <td style="text-align: left;"><code>array[string]</code></td>
-<td style="text-align: left;">A corpus is not in English, the texts of the corpora differ in length, texts or their remainders are left out of the comparison, a corpus has one text, no difference is significant, features with the same Cliff's delta as the last one shown are beyond <code>top_n</code></td>
+<td style="text-align: left;">A corpus is not in English, the texts of the corpora differ in length, texts or their remainders are left out of the comparison, a corpus has one text, no difference is significant, a corpus has too few windows for a reliable significance, features with the same Cliff's delta as the last one shown are beyond <code>top_n</code></td>
 </tr>
 </tbody>
 </table>

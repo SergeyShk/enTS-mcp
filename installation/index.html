@@ -1074,7 +1074,7 @@
 <p>The server works over stdio: the client runs it as the <code>ents-mcp</code> command. The easiest way is to run it with <code>uvx</code> from <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>: <code>uvx</code> downloads the package and a suitable Python itself. Without uv, the server is installed into an environment with Python 3.11 or newer:</p>
 <div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>ents-mcp
 </code></pre></div>
-<p>Then the client configuration names <code>ents-mcp</code> instead of <code>uvx ents-mcp</code>.</p>
+<p>Then the client configuration names <code>ents-mcp</code> instead of <code>uvx ents-mcp</code>. A command of a virtual environment is given by its full path, which <code>which ents-mcp</code> prints in the environment (<code>where ents-mcp</code> on Windows).</p>
 <h2 id="clients">Connecting to a client<a class="headerlink" href="#clients" title="Permanent link">&para;</a></h2>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:4"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Claude Code</label><label for="__tabbed_1_2">Claude Desktop</label><label for="__tabbed_1_3">Cursor</label><label for="__tabbed_1_4">Other clients</label></div>
 <div class="tabbed-content">
@@ -1085,7 +1085,7 @@
 </div>
 <div class="tabbed-block">
 <p>The easiest way is the bundle: download the file <code>ents-mcp-&lt;version&gt;.mcpb</code> from the <a href="https://github.com/SergeyShk/enTS-mcp/releases/latest">latest release</a> and open it - Claude Desktop offers to install the server. Claude Desktop installs Python and the dependencies itself; the first start takes up to a minute. The largest length of a text is set in the settings of the bundle. The bundle does not download the <a href="#data">data</a>: the command <code>uvx ents-mcp download</code> does, it needs <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>, and the bundle finds them in the same data directory.</p>
-<p>Or add the server to <code>claude_desktop_config.json</code> (Settings - Developer - Edit Config): on macOS it is in <code>~/Library/Application Support/Claude/</code>, on Windows in <code>%APPDATA%\Claude\</code>.</p>
+<p>Or add the server to <code>claude_desktop_config.json</code> (Settings - Developer - Edit Config): on macOS it is in <code>~/Library/Application Support/Claude/</code>, on Windows in <code>%APPDATA%\Claude\</code>, on Linux in <code>~/.config/Claude/</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">"mcpServers"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="nt">"ents"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
@@ -1105,6 +1105,7 @@
 </div>
 </div>
 </div>
+<p>After an installation or an update the first call of some tools, <code>keyness</code> and <code>compare_texts</code> above all, can take up to a minute; the later calls take seconds.</p>
 <h2 id="data">Data<a class="headerlink" href="#data" title="Permanent link">&para;</a></h2>
 <p>Most groups and tools work right away. The <code>lexical</code> group and <code>keyness</code> without a reference text need the frequency dictionary of Google Books Ngram, which the package does not contain: 0.9 MB to download, 3 MB on disk. One command downloads it:</p>
 <div class="highlight"><pre><span></span><code>uvx<span class="w"> </span>ents-mcp<span class="w"> </span>download
@@ -1133,7 +1134,7 @@
 </tr>
 </tbody>
 </table>
-<p>The <code>ENTS_DATA_DIR</code> variable sets another directory by an absolute path, for example the one where the enTS library has already downloaded its data. The command <code>download</code> needs the same variable: <code>ENTS_DATA_DIR=&lt;directory&gt; uvx ents-mcp download</code>.</p>
+<p>The <code>ENTS_DATA_DIR</code> variable sets another directory by an absolute path, for example the one where the enTS library has already downloaded its data. The command <code>download</code> needs the same variable: <code>ENTS_DATA_DIR=&lt;directory&gt; uvx ents-mcp download</code>, in PowerShell <code>$env:ENTS_DATA_DIR="&lt;directory&gt;"; uvx ents-mcp download</code>.</p>
 <h2 id="http">Server over HTTP<a class="headerlink" href="#http" title="Permanent link">&para;</a></h2>
 <p>By default the client starts the server itself and talks to it over stdio. To run the server separately - in a container, on another machine or for several clients - start it over Streamable HTTP:</p>
 <div class="highlight"><pre><span></span><code>uvx<span class="w"> </span>ents-mcp<span class="w"> </span>--transport<span class="w"> </span>http<span class="w"> </span>--host<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span>--port<span class="w"> </span><span class="m">8000</span>
@@ -1142,7 +1143,7 @@
 <div class="highlight"><pre><span></span><code>claude<span class="w"> </span>mcp<span class="w"> </span>add<span class="w"> </span>--transport<span class="w"> </span>http<span class="w"> </span>ents<span class="w"> </span>http://127.0.0.1:8000/mcp
 </code></pre></div>
 <p>Calls over HTTP come from the network, so the server reads files by <code>path</code> only from the <code>ENTS_MCP_FILES_DIR</code> directory, and without it reads none: the text is passed in the <code>text</code> argument.</p>
-<p>The server does not check who calls it: open it to other machines (<code>--host 0.0.0.0</code>) only in a network you trust or behind a proxy with authorization. A server on <code>127.0.0.1</code> rejects requests with foreign Host and Origin headers, so a page in a browser cannot reach it through DNS rebinding.</p>
+<p>The server does not check who calls it: open it to other machines (<code>--host 0.0.0.0</code>) only in a network you trust or behind a proxy with authorization. A server on <code>127.0.0.1</code> rejects requests with foreign Host and Origin headers, so a page in a browser cannot reach it through DNS rebinding; the name under which a proxy passes requests to it is allowed by the variable <code>FASTMCP_HTTP_ALLOWED_HOSTS='["example.org"]'</code>.</p>
 <h2 id="docker">Docker image<a class="headerlink" href="#docker" title="Permanent link">&para;</a></h2>
 <p>The image runs the server over HTTP on port 8000 with the frequency dictionary inside; <code>-p 127.0.0.1:8000:8000</code> opens it only on this machine:</p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span><span class="m">127</span>.0.0.1:8000:8000<span class="w"> </span>ghcr.io/sergeyshk/ents-mcp
@@ -1154,7 +1155,7 @@
 <div class="highlight"><pre><span></span><code><span class="nv">ENTS_DATA_DIR</span><span class="o">=</span>~/ents-data<span class="w"> </span>uvx<span class="w"> </span>ents-mcp<span class="w"> </span>download<span class="w"> </span>one_stop_english
 docker<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span><span class="m">127</span>.0.0.1:8000:8000<span class="w"> </span>-v<span class="w"> </span>~/ents-data/texts:/opt/ents-mcp/data/texts:ro<span class="w"> </span>ghcr.io/sergeyshk/ents-mcp
 </code></pre></div>
-<p>The image accepts requests only to <code>localhost</code> and <code>127.0.0.1</code>; to reach it by the name or address of the machine, publish the port with <code>-p 8000:8000</code> and list them: <code>-e FASTMCP_HTTP_ALLOWED_HOSTS='["192.168.1.10"]'</code>. With a read-only file system (<code>--read-only</code>) the charts of <code>visualize</code> need a temporary directory: <code>--tmpfs /tmp</code>.</p>
+<p>The image accepts requests only to <code>localhost</code> and <code>127.0.0.1</code>; to reach it by the name or address of the machine, publish the port with <code>-p 8000:8000</code> and list them in JSON: <code>-e FASTMCP_HTTP_ALLOWED_HOSTS='["192.168.1.10"]'</code>. With a read-only file system (<code>--read-only</code>) the charts of <code>visualize</code> need a temporary directory: <code>--tmpfs /tmp</code>.</p>
 <p>The code of the server is under the MIT license, while the image also contains the frequency dictionary (CC BY 3.0), the CMU Pronouncing Dictionary of enTS (BSD 2-Clause) and the models of <a href="https://github.com/SergeyShk/enMorph">enMorph</a> and <a href="https://github.com/SergeyShk/enSyntax">enSyntax</a> (CC BY-SA 4.0).</p>
 <h2 id="settings">Settings<a class="headerlink" href="#settings" title="Permanent link">&para;</a></h2>
 <p>Settings are environment variables:</p>
