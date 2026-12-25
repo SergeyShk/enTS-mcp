@@ -169,8 +169,8 @@ def level_norms_stats(analysis: Analysis, consensus_grade: float, *, n_words: in
         )
     if options.reader_grade is None:
         warnings.append(
-            f"The stage of the norms, {stage}, is that of the consensus grade, which for the "
-            f"genre {genre} runs {CONSENSUS_BIAS[genre]}: the stage of the readers may be "
+            f"The stage of the norms level_*, {stage}, is that of the consensus grade, which for "
+            f"the genre {genre} runs {CONSENSUS_BIAS[genre]}: the stage of the readers may be "
             "another one. Set reader_grade, the grade the text is for"
         )
     if norms is None:

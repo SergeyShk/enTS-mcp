@@ -11,6 +11,7 @@ from fastmcp import Client
 from fastmcp.client.transports import StdioTransport
 
 import ents_mcp
+from ents_mcp.datasets import datasets_status
 from ents_mcp.server import INSTRUCTIONS, mcp
 from ents_mcp.tools import analyze_text
 
@@ -36,6 +37,7 @@ async def test_tools():
         "dispersion": "Dispersion of words",
         "keyness": "Keywords",
         "compare_texts": "Comparison of corpora",
+        "find_texts": "Texts of the datasets",
     }
     for tool in tools.values():
         assert tool.annotations.read_only_hint
@@ -44,6 +46,7 @@ async def test_tools():
         # Claude Code cuts a longer description of a tool loaded upfront
         assert len(tool.description) <= 4096
     assert tools["kwic"].input_schema["required"] == ["keyword"]
+    assert tools["find_texts"].input_schema["required"] == ["dataset"]
     for name in ("analyze_text", "collocations", "dispersion", "keyness", "compare_texts"):
         assert "required" not in tools[name].input_schema
     measure = tools["collocations"].input_schema["properties"]["measure"]
@@ -76,13 +79,34 @@ async def test_call():
     assert result.structured_content == analyze_text(TEXT, distributions=True)
 
 
+async def test_resources(literature):
+    async with Client(mcp) as client:
+        (resource,) = await client.list_resources()
+        (content,) = await client.read_resource("ents://datasets")
+    assert (str(resource.uri), resource.title) == ("ents://datasets", "Datasets")
+    assert resource.mime_type == "text/markdown"
+    assert content.text == datasets_status()
+
+
+async def test_per_text_without_groups(literature):
+    """With per_text the groups are not needed: an empty list passes the schema"""
+    arguments = {
+        "path": "ents://datasets/english_literature?genre=prose",
+        "groups": [],
+        "per_text": ["basic.n_words"],
+    }
+    async with Client(mcp) as client:
+        result = await client.call_tool("analyze_text", arguments)
+    assert len(result.structured_content["per_text"]["rows"]) == 4
+
+
 @pytest.mark.parametrize(
     ("arguments", "message"),
     [
         ({"text": ""}, "Text is not given: pass a text or a path to a file"),
         ({}, "Text is not given: pass a text or a path to a file"),
         ({"text": "..."}, "The data source has no words"),
-        ({"text": TEXT, "groups": []}, "at least 1 item"),
+        ({"text": TEXT, "groups": []}, "No statistic groups are given; the groups: basic, "),
         (
             {"text": TEXT, "groups": ["unknown"]},
             "Input should be 'basic', 'readability', 'diversity', 'morph', 'phon', 'cohesion', "
@@ -153,7 +177,7 @@ async def test_http(tmp_path):
             except Exception:
                 await anyio.sleep(0.1)
         async with client:
-            assert len(await client.list_tools()) == 6
+            assert len(await client.list_tools()) == 7
             result = await client.call_tool("analyze_text", {"text": TEXT})
             assert result.structured_content["basic"]["n_words"]["value"] == 10
             long = await client.call_tool(

@@ -297,6 +297,39 @@ def test_one_word():
         one_word("don't", lemmatize=True)
 
 
+def test_kwic_query_texts(literature):
+    """The texts of a query link are searched apart: a line names its text"""
+    result = kwic("birds", path="ents://datasets/english_literature?author=austen", window=3)
+    assert result["n_matches"] == 2 + 12
+    first, second, third = result["matches"][:3]
+    assert (first["title"], second["title"], third["title"]) == ("Text 1", "Text 1", "Text 2")
+    assert first["path"] == "ents://datasets/english_literature/0"
+    assert second["right"] == ""
+    assert third["left"] == "cat watched the"
+    assert "path" not in kwic("cat", TEXT)["matches"][0]
+    line = kwic("birds", path="ents://datasets/english_literature/0")["matches"][0]
+    assert "path" not in line
+
+
+def test_dispersion_query_texts(literature):
+    """The parts of the dispersion of a query link are its texts"""
+    result = dispersion(
+        path="ents://datasets/english_literature?genre=prose", words=["cat", "dog"], parts=5
+    )
+    assert result["n_parts"] == 4
+    assert result["words"][0]["freq"] == 2 + 12 + 3 + 4
+    assert result["words"][0]["dp"] == 0
+    assert result["warnings"] == ["The words are not in the text: dog"]
+    assert dispersion(TEXT, parts=2)["n_parts"] == 2
+
+
+def test_dispersion_query_rare(literature):
+    """The parts of a query link are given by its texts: the warning does not advise fewer parts"""
+    (warning,) = dispersion(path="ents://datasets/english_literature", words=["tyger"])["warnings"]
+    assert warning.startswith("The frequency of the words is below the number of parts (5): tyger")
+    assert warning.endswith("even with the most even spread")
+
+
 def test_language_warnings():
     for tool in (kwic, collocations, dispersion):
         arguments = {"keyword": "perro"} if tool is kwic else {}

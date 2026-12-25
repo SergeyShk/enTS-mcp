@@ -15,8 +15,8 @@ from .inputs import (
     check_length,
     load_corpus,
     prepare_text,
-    read_file,
-    read_source,
+    read_sources,
+    read_texts,
 )
 from .language import language_warnings
 
@@ -84,7 +84,9 @@ def keyness(
     reference_path: Annotated[
         str | None,
         Field(
-            description="Absolute path to a UTF-8 file with the reference text instead of reference"
+            description="Absolute path to a file with the reference text or a link "
+            "ents://datasets/... from find_texts instead of reference; a query link - all its "
+            "texts as one reference"
         ),
     ] = None,
     measure: Annotated[
@@ -126,7 +128,7 @@ def keyness(
 ) -> dict[str, Any]:
     """Find the keywords of a text - words significantly more (or less) frequent in it than in a reference.
 
-    Use it to see how the vocabulary of a text differs from the language at large (the default reference is the frequency dictionary, downloaded by the command ents-mcp download) or from another text (reference or reference_path). Against the dictionary the words of the text are read in the context of their sentences and compared by the lemmas of the dictionary: a contraction is two words (don't - do, not), the possessive 's is a word as well; a proper noun goes by the lemma of its form taken alone, under which the dictionary counts the proper nouns too, so a name that is also a form of another word appears as that word's lemma (Adams - adam, Woods - wood). Numbers in figures, initials and single words with a digit or a hyphen (16th, e-mail; well-known is two words) are left out: to find such terms compare with a reference text. A word outside the dictionary gets its smallest frequency, so names, terms and typos get into the keywords. The dictionary describes books of every kind, so the words of narration and of news (she, say) stand out in stories and articles. Against a text the words are compared in lower case, the lemmas by enMorph in the context of the sentence, as in collocations; with n from 2 - phrases of n consecutive words, which do not run across the end of a sentence.
+    Use it to see how the vocabulary of a text differs from the language at large (the default reference is the frequency dictionary, downloaded by the command ents-mcp download) or from another text (reference or reference_path). Against the dictionary the words of the text are read in the context of their sentences and compared by the lemmas of the dictionary: a contraction is two words (don't - do, not), the possessive 's is a word as well; a proper noun goes by the lemma of its form taken alone, under which the dictionary counts the proper nouns too, so a name that is also a form of another word appears as that word's lemma (Adams - adam, Woods - wood). Numbers in figures, initials and single words with a digit or a hyphen (16th, e-mail; well-known is two words) are left out: to find such terms compare with a reference text. A word outside the dictionary gets its smallest frequency, so names, terms and typos get into the keywords. The dictionary describes books of every kind, so the words of narration and of news (she, say) stand out in stories and articles. Against a text the words are compared in lower case, the lemmas by enMorph in the context of the sentence, as in collocations; with n from 2 - phrases of n consecutive words, which do not run across the end of a sentence nor the boundary of the texts of a query link ents://datasets/...?<filters>.
 
     The result has "n_words" - the number of words of the text compared with the reference, "reference" - the reference, "measure" - the measure of the sorting and how to read it, and "keywords" - the words by decreasing measure: the frequency in the text "freq_target" and in the reference "freq_reference", the same per million words (with n from 2 - phrases) "ipm_target" and "ipm_reference", the log-likelihood "g2" (the significance, negative - the word is more frequent in the reference) with its p-value "p_value", Log Ratio "log_ratio" (the effect size; with a zero frequency in the reference - an estimate with the correction 0.5, can be below 0) and the value of the measure "score". p_value is not corrected for the number of words tested: p < 0.0001 (g2 from 15.13) is more reliable. The key "warnings" lists the warnings: a text not in English, no keywords, keywords with p_value of 0.05 or more.
     """
@@ -135,7 +137,8 @@ def keyness(
     from ents.corpus import keyness as ents_keyness
     from ents.datasets.freq_dict import CORPUS_SIZE
 
-    text = read_source(text, path)
+    sources = read_sources(text, path)
+    text = "\n\n".join(item.text for item in sources)
     warnings = language_warnings(text)
     target: Any
     source: Any
@@ -157,11 +160,14 @@ def keyness(
             )
         title = f"{FREQ_DICT_TITLE} (American books of 1980-2019, {CORPUS_SIZE / 1e9:.0f} billion words)"
     else:
-        reference = read_source(reference or "", reference_path, "Reference")
-        warnings += [f"Reference: {warning}" for warning in language_warnings(reference)]
+        references = read_sources(reference or "", reference_path, "Reference")
+        warnings += [
+            f"Reference: {warning}"
+            for warning in language_warnings("\n\n".join(item.text for item in references))
+        ]
         # Lists of sentences: the n-grams of enTS do not run across the lists
-        target = sentence_words(text, lemmatize)
-        source = sentence_words(reference, lemmatize)
+        target = [sent for item in sources for sent in sentence_words(item.text, lemmatize)]
+        source = [sent for item in references for sent in sentence_words(item.text, lemmatize)]
         n_words = sum(map(len, target))
         n_reference = sum(map(len, source))
         if not n_words or not n_reference:
@@ -322,16 +328,18 @@ def compare_texts(
     a_paths: Annotated[
         tuple[str, ...],
         Field(
-            description="Absolute paths to UTF-8 files with the texts of corpus A, with a or "
-            "instead of it",
+            description="Absolute paths to files with the texts of corpus A or links "
+            "ents://datasets/... from find_texts, with a or instead of it; a query link gives all "
+            "its texts as separate texts of the corpus",
             max_length=MAX_TEXTS,
         ),
     ] = (),
     b_paths: Annotated[
         tuple[str, ...],
         Field(
-            description="Absolute paths to UTF-8 files with the texts of corpus B, with b or "
-            "instead of it",
+            description="Absolute paths to files with the texts of corpus B or links "
+            "ents://datasets/... from find_texts, with b or instead of it; a query link gives all "
+            "its texts as separate texts of the corpus",
             max_length=MAX_TEXTS,
         ),
     ] = (),
@@ -371,7 +379,8 @@ def compare_texts(
     for label, texts, paths in (("A", a, a_paths), ("B", b, b_paths)):
         name = f"Corpus {label}"
         corpus = [prepare_text(text, name, check=False) for text in texts]
-        corpus += [prepare_text(read_file(path, name), name, check=False) for path in paths]
+        for path in paths:
+            corpus += [prepare_text(text, name, check=False) for text in read_texts(path, name)]
         if not corpus:
             raise ToolError(
                 f"{name} is empty: pass texts in {label.lower()} or paths to files in "

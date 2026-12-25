@@ -124,8 +124,8 @@ def test_level_norms_consensus_grade(seeds):
     ]
     assert levels["level_mtld"]["stage"] == "elementary school, grades 1-5 (6-11 years)"
     assert warning == (
-        "The stage of the norms, elementary school, grades 1-5 (6-11 years), is that of the "
-        "consensus grade, which for the genre fiction runs above the grade of the readers in "
+        "The stage of the norms level_*, elementary school, grades 1-5 (6-11 years), is that of "
+        "the consensus grade, which for the genre fiction runs above the grade of the readers in "
         "primary school and below it in high school: the stage of the readers may be another "
         "one. Set reader_grade, the grade the text is for"
     )
