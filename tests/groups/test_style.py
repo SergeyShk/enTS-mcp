@@ -1,4 +1,6 @@
+import re
 from collections import Counter
+from pathlib import Path
 
 import pytest
 from ents import StyleStats
@@ -6,7 +8,9 @@ from ents.constants import STYLE_STATS_DESC
 
 from ents_mcp.analysis import Analysis, clean
 from ents_mcp.groups.style import MAX_WORDS, MIN_WORDS, STYLE_NOTES, STYLE_REASONS, style_group
+from ents_mcp.prompts import officialese_review
 
+ROOT = Path(__file__).parents[2]
 NOTICE = (
     "Pursuant to the provisions of the regulation, and prior to the commencement of the program, "
     "the applicant shall utilize the attached form for the purpose of the notification of the "
@@ -32,6 +36,20 @@ def test_style_group(seeds):
     assert f"{ss.top_n} most frequent significant" in stats["academic_nausea"]["description"]
     assert all("{" not in item["description"] for item in stats.values())
     assert warnings == []
+
+
+def test_verbal_noun_examples():
+    """The nouns the note names are counted, all but the frequent nouns of other origins"""
+    pairs = re.findall(r"\((\w+), (\w+)\)", STYLE_NOTES["verbal_nouns"])
+    counted, derived, _, sifted = pairs
+    text = "\n".join(f"The {noun} was there." for pair in pairs for noun in pair)
+    found = style_group(Analysis(text))[0]["verbal_nouns"]["found"]
+    assert set(found) == {*counted, *derived, *sifted}
+    leave_out = f"{', '.join(sifted)}: leave them out"
+    assert leave_out in officialese_review("The text.")
+    assert leave_out in (ROOT / "plugins/ents/skills/ents/SKILL.md").read_text(encoding="utf-8")
+    page = (ROOT / "docs/tools/analyze_text.md").read_text(encoding="utf-8")
+    assert re.search(r"come from no verb \(«(\w+)»\)", page)[1] in sifted
 
 
 @pytest.mark.parametrize(

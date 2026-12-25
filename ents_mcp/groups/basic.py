@@ -2,8 +2,9 @@ from ..analysis import Analysis, GroupResult, stat
 
 BASIC_STATS = {
     "n_sents": "Sentences that contain words",
-    "n_words": "Words, numbers included; numbers and words without vowels (km, hmm) have 0 "
-    "syllables, so they are neither simple nor complex, neither monosyllabic nor polysyllabic",
+    "n_words": "Words, numbers included; numbers and words without vowels (km, hmm), but not "
+    "abbreviations in capitals (NHS), have 0 syllables, so they are neither simple nor complex, "
+    "neither monosyllabic nor polysyllabic",
     "n_unique_words": "Unique words, case ignored; share of all words",
     "n_long_words": "Long words, {long_letters} or more letters; share of all words",
     "n_complex_words": "Complex words, {complex_syllables} or more syllables; share of all words",

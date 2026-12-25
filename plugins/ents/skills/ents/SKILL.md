@@ -68,7 +68,7 @@ The same reviews are prompts of the server `readability_review`, `officialese_re
 
 1. `analyze_text` with the groups `style` and `syntax`.
 2. Read the mean sentence length (`style`) and the share of the passive (`syntax`) by the norms of plain English.
-3. Assess the markers, which have no norms: verbal nouns (the count also takes rarer nouns with the same suffixes that do not come from verbs - regiment, pigment: leave them out), compound prepositions and clichés (`style`, with the words found in `found`), split predicates, chains of complements with of, noun strings and the ratio of nouns to verbs (`syntax`, find the constructions in the text yourself).
+3. Assess the markers, which have no norms: verbal nouns (the count also takes rarer nouns with the same suffixes that do not come from verbs - pigment, parchment: leave them out), compound prepositions and clichés (`style`, with the words found in `found`), split predicates, chains of complements with of, noun strings and the ratio of nouns to verbs (`syntax`, find the constructions in the text yourself).
 4. All the occurrences of a word in context are shown by `kwic`.
 5. For every example suggest a plain replacement: «make a decision» - «decide», «prior to» - «before», «utilize» - «use», «the form must be completed by the applicant» - «you must complete the form».
 

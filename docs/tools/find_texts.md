@@ -46,7 +46,7 @@ In prose, nonfiction and articles a paragraph is a line. In poems and drama a st
 | `dataset` | `string` | - | Dataset: `english_literature`, `eighteenth_century_poetry`, `one_stop_english` |
 | `author` | `string` | `null` | Author, whole words of the name in any order, an initial standing for a word, regardless of case and accents |
 | `title` | `string` | `null` | Title, a part of it regardless of case, accents and punctuation |
-| `genre` | `string` | `null` | Genre of `english_literature`: `prose`, `poems`, `drama`, `publicism`; `publicism` is nonfiction: essays, treatises, autobiographies, biographies, travel |
+| `genre` | `string` | `null` | Genre of `english_literature`: `prose`, `poems`, `drama`, `nonfiction`; `nonfiction` is essays, treatises, autobiographies, biographies, travel |
 | `country` | `string` | `null` | Country of the author in `english_literature`, a part of its name: England, United States, Ireland, Scotland, Australia, Canada |
 | `year_from` | `integer` | `null` | Earliest year of the first publication in `english_literature` |
 | `year_to` | `integer` | `null` | Latest year of the first publication in `english_literature` |

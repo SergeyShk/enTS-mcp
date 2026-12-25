@@ -43,7 +43,7 @@ Shakespeare's Sonnet 18:
         "p_feminine": {"value": 0.0},
         "p_dactylic": {"value": 0.0},
         "rhyme_schemes": {"value": {"ABABCDCDEFEFGG": 1}},
-        "rhymes": {"value": {"perfect": 10, "imperfect": 4}},
+        "rhymes": {"value": {"perfect": 12, "imperfect": 2}},
         "strophes": {"value": {}},
         "form": {"value": "Shakespearean sonnet"}
       },
@@ -168,7 +168,7 @@ Cohesion after Coh-Metrix and TAACO: overlaps of nouns, arguments and content wo
 `style` · [StyleStats](https://sergeyshk.github.io/enTS/stats/style_stats/) · [`ents://scales/style`](../resources.md#resources)
 { .metric-meta }
 
-The mean sentence length is read by the advice of the Plain English Campaign: up to 20 words is plain English. The norm is meant for texts that inform the reader, not for fiction and verse. The markers of officialese - verbal nouns, compound prepositions («in accordance with»), parenthetical expressions, clichés («in the event that», «utilize») - come with the number of occurrences `count` and the words and phrases found `found`; the suffixes of verbal nouns also catch rarer nouns that come from no verb («regiment»). To check a text for plain English, take this group together with [`syntax`](#syntax), which has the passive and the other syntactic markers.
+The mean sentence length is read by the advice of the Plain English Campaign: up to 20 words is plain English. The norm is meant for texts that inform the reader, not for fiction and verse. The markers of officialese - verbal nouns, compound prepositions («in accordance with»), parenthetical expressions, clichés («in the event that», «utilize») - come with the number of occurrences `count` and the words and phrases found `found`; the suffixes of verbal nouns also catch rarer nouns that come from no verb («pigment»). To check a text for plain English, take this group together with [`syntax`](#syntax), which has the passive and the other syntactic markers.
 
 The SEO metrics - classic and academic nausea, water content, spam score and naturalness by Zipf's law - have no norms for English: texts are compared with each other. They are meant for texts of a few hundred words, and on a text shorter than 200 or longer than 1000 words the response warns about it.
 

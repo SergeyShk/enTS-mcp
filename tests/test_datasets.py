@@ -1,10 +1,13 @@
 import json
 import sys
 from itertools import chain
+from typing import get_args, get_type_hints
 
 import pytest
 from ents.corpus import collocations as ents_collocations
 from ents.datasets import EnglishLiterature, OneStopEnglish
+from ents.datasets.english_literature import GENRES
+from ents.datasets.one_stop_english import LEVELS
 from fastmcp.exceptions import ToolError
 
 from ents_mcp.compare import compare_texts, keyness
@@ -29,6 +32,15 @@ LITERATURE_LINK = "ents://datasets/english_literature"
 POETRY_LINK = "ents://datasets/eighteenth_century_poetry"
 ARTICLES_LINK = "ents://datasets/one_stop_english"
 AUSTEN_QUERY = f"{LITERATURE_LINK}?author=austen"
+
+
+def test_filter_values():
+    """The values of the filters in the schema of the tool are those of enTS"""
+    hints = get_type_hints(find_texts)
+    for name, values in (("genre", GENRES), ("level", LEVELS)):
+        literal, _ = get_args(hints[name])
+        assert get_args(literal) == values
+    assert all(genre in DATASETS["english_literature"][1] for genre in GENRES)
 
 
 def test_find_texts(literature):

@@ -27,7 +27,7 @@ DATASETS = {
         "EnglishLiterature",
         "200 works by 125 authors of England, Scotland, Ireland, the United States, Australia "
         "and Canada, from the 1590s to the 1920s (Standard Ebooks, public domain): prose, "
-        "poems, drama, publicism (nonfiction); the poems of an author are one text; a paragraph "
+        "poems, drama, nonfiction; the poems of an author are one text; a paragraph "
         "of prose is a line, a speech of a drama and a stanza are several lines up to a blank "
         "one; authorship attribution and comparison of genres and epochs",
     ),
@@ -524,9 +524,9 @@ def find_texts(
         Field(description="Title, a part of it regardless of case, accents and punctuation"),
     ] = None,
     genre: Annotated[
-        Literal["prose", "poems", "drama", "publicism"] | None,
+        Literal["prose", "poems", "drama", "nonfiction"] | None,
         Field(
-            description="Genre of english_literature; publicism - nonfiction: essays, treatises, "
+            description="Genre of english_literature; nonfiction - essays, treatises, "
             "autobiographies, biographies, travel"
         ),
     ] = None,

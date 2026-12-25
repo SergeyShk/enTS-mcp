@@ -1,3 +1,5 @@
+import re
+
 from ents import BasicStats
 
 from ents_mcp.analysis import Analysis, Options, clean
@@ -22,6 +24,13 @@ def test_basic_group():
         "description": "Unique words, case ignored; share of all words",
     }
     assert list(stats["letters_entropy"]) == ["value", "description"]
+
+
+def test_words_without_vowels():
+    """The words the description of n_words names have no syllables, the abbreviation has three"""
+    silent, spelled = re.findall(r"\(([^)]+)\)", BASIC_STATS["n_words"])
+    assert basic_group(Analysis(silent))[0]["n_syllables"]["value"] == 0
+    assert basic_group(Analysis(spelled))[0]["n_syllables"]["value"] == 3
 
 
 def test_basic_thresholds():
