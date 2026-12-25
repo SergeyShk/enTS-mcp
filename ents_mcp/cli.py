@@ -63,12 +63,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     commands = parser.add_subparsers(dest="command", title="commands", metavar="COMMAND")
     download_parser = commands.add_parser(
         "download",
-        help="download the dictionary of the group lexical",
+        help="download the dictionary of the group lexical and of the keywords",
         prog="ents-mcp download",
         description="Downloads the data of enTS to the data directory (ENTS_DATA_DIR if it is "
         "set, otherwise the user data directory). Without arguments - all the dictionaries: "
         "the frequency dictionary of Google Books Ngram freq_dict (0.9 MB, 3 MB on disk) for "
-        "the group lexical",
+        "the group lexical and the tool keyness",
     )
     download_parser.add_argument(
         "data",

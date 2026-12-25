@@ -34,25 +34,42 @@ def test_load_ents_concurrent(monkeypatch):
     assert len(calls) == len(inputs.ENTS_MODULES)
 
 
-def test_load_ents_modules():
-    """After load_ents the tools import no modules of enTS and anyTS outside the lock"""
+def test_load_ents_modules(dicts):
+    """After load_ents and load_corpus the tools import no modules of enTS and anyTS outside the lock, and kwic, collocations and dispersion load no pandas and scipy.stats"""
     code = (
         "import sys\n"
+        "from ents_mcp.compare import compare_texts, keyness\n"
+        "from ents_mcp.corpus import collocations, dispersion, kwic\n"
         "from ents_mcp.groups import GROUPS\n"
-        "from ents_mcp.inputs import load_ents\n"
+        "from ents_mcp.inputs import load_corpus, load_ents\n"
         "from ents_mcp.tools import analyze_text\n"
+        "def new(before, prefixes=('ents.', 'anyts.')):\n"
+        "    return sorted(name for name in set(sys.modules) - before if name.startswith(prefixes))\n"
         "load_ents()\n"
         "before = set(sys.modules)\n"
         "text = open(sys.argv[1], encoding='utf-8').read()\n"
         "analyze_text(text, groups=tuple(GROUPS))\n"
-        "new = set(sys.modules) - before\n"
-        "print(sorted(name for name in new if name.startswith(('ents.', 'anyts.'))))\n"
+        "print(new(before, 'ents.corpus'))\n"
+        "calls = [\n"
+        "    ('kwic', lambda: kwic('seed', text, by_lemma=True)),\n"
+        "    ('collocations', lambda: collocations(text, node='seed')),\n"
+        "    ('dispersion', lambda: dispersion(text, words=['seed'])),\n"
+        "    ('keyness', lambda: (keyness(text), keyness(text, reference=text[:500], n=2))),\n"
+        "    ('compare', lambda: compare_texts([text] * 2, [text] * 2, window=100)),\n"
+        "]\n"
+        "for module, call in calls:\n"
+        "    load_corpus(module)\n"
+        "    before = set(sys.modules)\n"
+        "    call()\n"
+        "    print(new(before))\n"
+        "    if module == 'dispersion':\n"
+        "        print(sorted({'pandas', 'scipy.stats'} & set(sys.modules)))\n"
     )
     seeds = Path(__file__).parent / "data" / "seeds.txt"
     run = subprocess.run(
         [sys.executable, "-c", code, str(seeds)], capture_output=True, text=True, check=True
     )
-    assert run.stdout.strip() == "[]"
+    assert run.stdout.split() == ["[]"] * 7
 
 
 @pytest.mark.parametrize(

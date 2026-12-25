@@ -180,3 +180,21 @@ def reason_warnings(
         for reason, items in by_reason.items()
         for warning in undefined_warnings(items, reason)
     ]
+
+
+def plural(count: int, noun: str) -> str:
+    """
+    Number with a noun in the singular or in the plural
+
+    Arguments:
+        count (int): Number
+        noun (str): Noun in the singular with the plural in -s
+
+    Returns:
+        str: Number and noun
+
+    Example:
+        >>> plural(1, "word"), plural(250, "word")
+        ('1 word', '250 words')
+    """
+    return f"{count} {noun}{'' if count == 1 else 's'}"
