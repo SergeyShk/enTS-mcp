@@ -23,7 +23,8 @@ VERSE_NOTES = {
     "meter": "iambic, trochaic, anapestic, dactylic or amphibrachic - the one that fits the "
     "lines of the text best",
     "n_feet": "the most common number: an iambic meter of 5 feet is the iambic pentameter",
-    "p_deviations": "inverted feet, missing and extra syllables, from 0 to 1",
+    "p_deviations": "inverted feet, missing and extra syllables, from 0 to 1; the first unstressed "
+    "syllable that anapestic lines often lack, those of limericks above all, counts too",
     "p_pyrrhics": "an ictus is the strong place of a foot, from 0 to 1",
     "p_rhymed": "lines that rhyme with another line at most {window} lines away, across the "
     "stanzas, both lines of a pair counted, by the sounds of today's American pronunciation: "
@@ -36,8 +37,8 @@ RHYME_SCHEMES = (
     "Most frequent rhyme schemes of the stanzas, up to {top}, with the number of stanzas each: "
     "the rhyming lines get one letter in the order of the rhymes of the stanza, an unrhymed "
     "line a hyphen (ABAB, -A-A); the letters start anew in every stanza, so the stanzas of one "
-    "strophe share a scheme and the rhymes across the stanzas are not shown; a scheme longer "
-    f"than {MAX_SCHEME} lines is cut with an ellipsis"
+    "strophe share a scheme, and a letter met once is a line that rhymes with another stanza; a "
+    f"scheme longer than {MAX_SCHEME} lines is cut with an ellipsis"
 )
 RHYMES = (
     "Number of the rhymed lines by the kind of the rhyme: perfect - the same sounds (day - "

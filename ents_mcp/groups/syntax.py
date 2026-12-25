@@ -55,7 +55,7 @@ SYNTAX_NOTES = {
     "without chains",
     "noun_strings_per_sent": "a noun string is a common noun with two or more nouns before it "
     "(mine worker safety procedures), which the guides to plain language advise to take apart",
-    "max_noun_string_len": "in nouns: mine worker safety procedures - 4; 0 without strings",
+    "max_noun_string_len": "in nouns: the mine worker safety procedures - 4; 0 without strings",
     "participle_clauses_per_sent": "a participle with words of its own, neither a part of a "
     "finite predicate nor an attribute before its noun: the house built by the workers, a man "
     "reading a book",
@@ -63,7 +63,8 @@ SYNTAX_NOTES = {
     "for being patient; keep reading books is one predicate",
     "p_passive": "a verb with the be or the get of the passive (was built, got fired) among the "
     "verb forms, from 0 to 1; read by the advice of the Plain English Campaign, 80 to 90% of "
-    "the verbs in the active: up to 0.2 is plain English",
+    "the verbs in the active: up to 0.2 is plain English; a norm of texts that inform, not of "
+    "fiction and verse",
     "p_agentless_passive": "among the passive forms, without the agent with by, from 0 to 1",
     "get_passives_per_sent": "got fired; the informal register",
     "infinitives_per_sent": "wants to go, let him go; the verb after a modal or do (will go, "

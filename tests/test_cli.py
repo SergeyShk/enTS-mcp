@@ -1,5 +1,8 @@
 import importlib
+import json
 import runpy
+import signal
+import subprocess
 import sys
 from importlib.metadata import version
 
@@ -11,6 +14,14 @@ import ents_mcp
 from ents_mcp import inputs
 from ents_mcp.cli import main
 from ents_mcp.server import mcp
+
+
+@pytest.fixture(autouse=True)
+def interrupt_handler():
+    """The server over stdio replaces the handler of Ctrl+C of the whole process"""
+    handler = signal.getsignal(signal.SIGINT)
+    yield
+    signal.signal(signal.SIGINT, handler)
 
 
 @pytest.fixture
@@ -95,6 +106,29 @@ def test_interrupted(monkeypatch, capsys, argv):
         main(argv)
     assert info.value.code == 130
     assert capsys.readouterr().err == ""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="SIGINT is not sent to a child on Windows")
+def test_interrupt_stdio():
+    """Ctrl+C ends the server that waits for the next request"""
+    server = subprocess.Popen(
+        [sys.executable, "-m", "ents_mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+    )
+    params = {
+        "protocolVersion": "2025-06-18",
+        "capabilities": {},
+        "clientInfo": {"name": "test", "version": "1"},
+    }
+    request = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": params}
+    try:
+        server.stdin.write(json.dumps(request).encode() + b"\n")
+        server.stdin.flush()
+        assert json.loads(server.stdout.readline())["id"] == 1
+        server.send_signal(signal.SIGINT)
+        assert server.wait(10) == -signal.SIGINT
+    finally:
+        server.kill()
+        server.communicate()
 
 
 @pytest.fixture

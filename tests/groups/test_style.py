@@ -95,9 +95,16 @@ def test_style_undefined(text, undefined):
 )
 def test_style_length(n_words, expected):
     """The SEO metrics are meant for texts of several hundred words"""
-    text = "cat dog " * (n_words // 2) + "cat" * (n_words % 2)
+    text = "cat dog. " * (n_words // 2) + "cat" * (n_words % 2)
     _, warnings = style_group(Analysis(text))
     assert [w[: len(start)] for w, start in zip(warnings, expected, strict=True)] == expected
+
+
+def test_style_no_punctuation():
+    """A text without periods has no sentences to measure"""
+    warning = style_group(Analysis("cat dog " * 101))[1][0]
+    assert warning.startswith("The sentences have more than 100 words on average")
+    assert warning.names == ("mean_sentence_len",)
 
 
 def test_style_new_metric(monkeypatch):

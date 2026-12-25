@@ -18,7 +18,7 @@ BAND_NOTE = (
 # Notes to the descriptions of enTS: what a metric is computed by and how to read it
 LEXICAL_NOTES = {
     "coverage": "by the dictionary of Google Books Ngram (American books of 1980-2019, 90,359 "
-    "lemmas), from 0 to 1; the mean frequency, range and dispersion are taken only over "
+    "lemmas; a British spelling, colour, looks rarer than it is), from 0 to 1; the mean frequency, range and dispersion are taken only over "
     "the words found",
     "mean_ipm": "occurrences of the lemma per million words of the corpus, mean over the "
     "words found; the lower, the rarer the words; the function words set it (the - 61,000)",

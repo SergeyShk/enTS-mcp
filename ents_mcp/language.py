@@ -13,6 +13,11 @@ MIN_WORDS = 5
 MIN_LETTERS = 3
 # A negative contraction is one word: the stump of didn't is not in the dictionary
 WORD = re.compile(rf"[^\W\d_]+n['’]t\b|[^\W\d_]{{{MIN_LETTERS},}}")
+# Fenced code, HTML tags, addresses, rows of a table
+MARKUP = re.compile(
+    r"```(?s:.*?)```|<[A-Za-z/!][^<>\n]*>|(?:https?://|www\.)\S+|^[ \t]*\|[^\n]*\|[ \t]*$", re.M
+)
+MAX_MARKUP_SHARE = 0.05
 NO_LETTERS = (
     "The text has no letters: enTS computes the statistics over words, and for a text of "
     "numbers and signs their values make no sense"
@@ -79,6 +84,32 @@ def language_warnings(text: str) -> list[str]:
             "the values may make no sense"
         ]
     return []
+
+
+def markup_warnings(text: str) -> list[str]:
+    """
+    Warning about a text with the markup of a page in it
+
+    Arguments:
+        text (str): Text passed to a tool
+
+    Returns:
+        list[str]: Warning if code, HTML tags, links and rows of tables take more than 5% of
+            the characters, or an empty list
+
+    Example:
+        >>> markup_warnings("The dog eats meat.")
+        []
+        >>> markup_warnings("<p>The dog</p> eats meat.")
+        ['Code, HTML tags, links and rows of tables take 28% of the characters, and enTS counts them as words and sentences: pass the text without them']
+    """
+    count = sum(map(len, MARKUP.findall(text)))
+    if count <= MAX_MARKUP_SHARE * len(text):
+        return []
+    return [
+        f"Code, HTML tags, links and rows of tables take {_percent(count, len(text))} of the "
+        "characters, and enTS counts them as words and sentences: pass the text without them"
+    ]
 
 
 def _percent(count: int, total: int) -> str:

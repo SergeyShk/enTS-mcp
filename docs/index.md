@@ -96,7 +96,7 @@
 
 ## Example
 
-Asked "can a fourth grader read this story?", the agent calls `analyze_text` with the `readability` group and the grade of the reader, and gets not just the numbers but their reading, the norms of the school stage and caveats. The text is the opening of *Alice's Adventures in Wonderland*:
+Asked "can a fourth grader read this story?", the agent calls `analyze_text` with the `readability` group, the grade of the reader and the genre, and gets not just the numbers but their reading, the norms of the school stage and caveats. The text is the opening of *Alice's Adventures in Wonderland*:
 
 === "Call"
 
@@ -107,6 +107,7 @@ Asked "can a fourth grader read this story?", the agent calls `analyze_text` wit
         "text": "Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversations?”\n\nSo she was considering in her own mind (as well as she could, for the hot day made her feel very sleepy and stupid), whether the pleasure of making a daisy-chain would be worth the trouble of getting up and picking the daisies, when suddenly a White Rabbit with pink eyes ran close by her.",
         "groups": ["readability"],
         "reader_grade": 4,
+        "norms_genre": "fiction",
         "descriptions": false
       }
     }
@@ -138,11 +139,11 @@ Asked "can a fourth grader read this story?", the agent calls `analyze_text` wit
         "lix": {"value": 72.43, "interpretation": "very hard texts, laws and bureaucratic language"},
         "rix": {"value": 9.0, "interpretation": "college and above"},
         "reading_time": {"value": 0.4748},
-        "level_words_per_sent": {"value": 56.5, "interpretation": "above the norm of the stage", "stage": "elementary school, grades 1-5 (6-11 years)", "norm": [8.5, 15.0]},
-        "level_letters_per_word": {"value": 4.106, "interpretation": "within the norm of the stage", "stage": "elementary school, grades 1-5 (6-11 years)", "norm": [3.82, 4.28]},
-        "level_p_smog_complex_words": {"value": 0.04425, "interpretation": "within the norm of the stage", "stage": "elementary school, grades 1-5 (6-11 years)", "norm": [0.021, 0.05]},
-        "level_mtld": {"value": 78.28, "interpretation": "within the norm of the stage", "stage": "elementary school, grades 1-5 (6-11 years)", "norm": [55, 86]},
-        "level_consensus_grade": {"value": 22.0, "interpretation": "above the norm of the stage", "stage": "elementary school, grades 1-5 (6-11 years)", "norm": [4.0, 7.0]}
+        "level_words_per_sent": {"value": 56.5, "interpretation": "above the norm of the stage", "stage": "elementary school, grades 1-5 (6-11 years)", "genre": "fiction", "norm": [8.5, 15.0]},
+        "level_letters_per_word": {"value": 4.106, "interpretation": "within the norm of the stage", "stage": "elementary school, grades 1-5 (6-11 years)", "genre": "fiction", "norm": [3.82, 4.28]},
+        "level_p_smog_complex_words": {"value": 0.04425, "interpretation": "within the norm of the stage", "stage": "elementary school, grades 1-5 (6-11 years)", "genre": "fiction", "norm": [0.021, 0.05]},
+        "level_mtld": {"value": 78.28, "interpretation": "within the norm of the stage", "stage": "elementary school, grades 1-5 (6-11 years)", "genre": "fiction", "norm": [55, 86]},
+        "level_consensus_grade": {"value": 22.0, "interpretation": "above the norm of the stage", "stage": "elementary school, grades 1-5 (6-11 years)", "genre": "fiction", "norm": [4.0, 7.0]}
       },
       "warnings": [
         "Sentences in the text: 2, fewer than 30. The readability formulas rest on the mean sentence length, SMOG on a sample of 30 sentences: on a short text the values are unstable, the consensus grade included, it is a rough estimate"

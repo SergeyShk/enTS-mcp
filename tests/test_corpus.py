@@ -335,3 +335,43 @@ def test_language_warnings():
         arguments = {"keyword": "perro"} if tool is kwic else {}
         result = tool(text="El perro ladra mientras los pájaros vuelan sobre la casa", **arguments)
         assert result["warnings"][0].startswith(LANGUAGE_WARNING)
+
+
+def test_words_typeset():
+    """The ligatures, soft hyphens and decomposed letters of a PDF are those of a plain text"""
+    plain = "The first office of the committee is a café."
+    typeset = "The ﬁrst oﬃce of the com\u00admittee is a cafe\u0301."
+    for lemmatize in (True, False):
+        assert sentence_words(typeset, lemmatize) == sentence_words(plain, lemmatize)
+
+
+def test_lemma_warnings():
+    """The occurrences of a form with another lemma are left out, and the response says how many"""
+    text = "He leaves the house. She leaves the town. The leaves of the trees fall."
+    expected = (
+        "leaves: 2 of the 3 occurrences of the form have the lemma leave and are counted, the "
+        "others are read as leaf (1); lemmatize=false counts the form"
+    )
+    assert expected in dispersion(text, words=["leaves"])["warnings"]
+    assert expected in collocations(text, node="leaves", min_freq=1)["warnings"]
+    for result in (
+        dispersion(text, words=["leaves"], lemmatize=False),
+        collocations(text, node="leaves", min_freq=1, lemmatize=False),
+        dispersion(text, words=["house", "sea"]),
+    ):
+        assert not any("occurrences of the form" in item for item in result["warnings"])
+
+
+@pytest.mark.parametrize("window", [1, 5])
+def test_collocations_chance(seeds, window):
+    """The pairs below the critical value of G², divided by the window as the frequency of a pair"""
+    result = collocations(seeds, measure="log_likelihood", window=window, top_n=200)
+    critical = 3.84 / window
+    chance = sum(abs(item["score"]) < critical for item in result["collocations"])
+    assert 0 < chance < len(result["collocations"])
+    assert result["warnings"][-1].endswith(
+        f"{critical:.3g}): {chance} of {len(result['collocations'])}"
+    )
+    assert f"window of {window}: {critical:.3g} - p < 0.05, " in result["measure"]
+    strong = collocations(seeds, measure="log_likelihood", window=window, top_n=1)
+    assert strong["warnings"] == []

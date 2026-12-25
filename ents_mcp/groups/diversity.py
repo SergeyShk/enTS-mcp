@@ -12,10 +12,10 @@ DIVERSITY_STATS = {
     "depends on the text length",
     "httr": "Herdan's TTR: logarithm of the number of unique words over the logarithm of the "
     "number of words; depends on the text length",
-    "sttr": "Summer's TTR: double logarithm of the unique words over the double logarithm of "
-    "the words; depends on the text length",
-    "mttr": "Maas index; the lower the richer the vocabulary; unstable on short texts",
-    "dttr": "Dugast's U, the inverse of the Maas index; the higher the richer the vocabulary",
+    "sttr": "Summer's TTR: double decimal logarithm of the unique words over the double "
+    "logarithm of the words; depends on the text length",
+    "mttr": "Maas index by decimal logarithms; the lower the richer the vocabulary; unstable on short texts",
+    "dttr": "Dugast's U by decimal logarithms, the inverse of the Maas index; the higher the richer the vocabulary",
     "mattr": "Mean TTR in a moving window of {window} words (MATTR); stable on texts of 50-200 "
     "words and more",
     "msttr": "Mean TTR over segments of {window} words (MSTTR); does not depend on the text "
@@ -43,7 +43,7 @@ DIVERSITY_STATS = {
     "texts of different lengths",
     "michea_m": "Michéa's M, the inverse of Sichel's S; undefined without words met twice",
     "brunet_w": "Brunet's W; usually 10 to 20, the lower the richer the vocabulary",
-    "dugast_k": "Dugast's k: logarithm of the number of unique words over the double "
+    "dugast_k": "Dugast's k: decimal logarithm of the number of unique words over the double "
     "logarithm of the number of words",
     "baayen_p": "Baayen's P: share of the words met once among all words - the probability "
     "of meeting a new word",

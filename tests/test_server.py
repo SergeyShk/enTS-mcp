@@ -79,8 +79,8 @@ async def test_tools():
     ]
     assert groups["default"] == ["basic", "readability"]
     genre = tool.input_schema["properties"]["norms_genre"]
-    assert genre["enum"] == ["fiction", "informational"]
-    assert genre["default"] == "fiction"
+    assert genre["anyOf"][0]["enum"] == ["fiction", "informational"]
+    assert genre["default"] is None
 
 
 async def test_call():

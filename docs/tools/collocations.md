@@ -64,4 +64,4 @@ The company of «door» in the first and the third stanzas of Poe's *The Raven*:
 | `n_words` | `integer` | Number of words in the text |
 | `measure` | `string` | The measure and how to read its values |
 | `collocations` | `array[object]` | Pairs by descending measure: the left word `left`, the right one `right`, their frequencies `freq_left` and `freq_right`, the pair frequency `freq_pair` and the value of the measure `score` |
-| `warnings` | `array[string]` | The text is not in English, the `node` word is not in the text, there are no pairs with such a frequency |
+| `warnings` | `array[string]` | The text is not in English, the `node` word is not in the text or its form has several lemmas there, there are no pairs with such a frequency, pairs that may occur together by chance (`log_likelihood`) |

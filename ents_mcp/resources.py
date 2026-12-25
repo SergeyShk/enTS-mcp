@@ -174,19 +174,20 @@ def data_status() -> str:
 
     Returns:
         str: Markdown text with the data directory, the state of the dictionaries and
-            the command that downloads them
+            the command that downloads them if they are not
     """
     load_ents()
+    downloaded = freq_dict().filepath is not None
     rows = [
         "| Data | Groups and tools | State |",
         "|---|---|---|",
         f"| {FREQ_DICT_TITLE} | lexical, keyness | "
-        f"{'downloaded' if freq_dict().filepath else 'not downloaded'} |",
+        f"{'downloaded' if downloaded else 'not downloaded'} |",
     ]
     return (
         "# Data of enTS-mcp\n\n"
         f"Data directory: {Settings.from_env().data_dir}\n\n"
         + "\n".join(rows)
-        + f"\n\n{download_hint('the dictionaries')}. The datasets of find_texts are in the "
-        "resource ents://datasets.\n"
+        + ("\n\n" if downloaded else f"\n\n{download_hint('the dictionaries')}. ")
+        + "The datasets of find_texts are in the resource ents://datasets.\n"
     )

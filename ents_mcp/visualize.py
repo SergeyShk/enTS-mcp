@@ -11,7 +11,7 @@ from fastmcp.utilities.types import Image
 from pydantic import Field
 
 from .analysis import clean, plural
-from .corpus import dispersion_warnings, form_lemmas, one_word, read_words
+from .corpus import dispersion_warnings, form_lemmas, lemma_warnings, one_word, read_words
 from .errors import ents_errors
 from .groups.diversity import DIVERSITY_STATS, length_warnings
 from .groups.verse import METER_REASON
@@ -126,7 +126,7 @@ def dispersion_plot(text: str, words: Sequence[str]) -> Plot:
         f"DP - Gries's deviation of proportions over {DISPERSION_PARTS} parts: 0 - the word is "
         "spread evenly over the text, about 0.9 - all the occurrences are in one part"
     )
-    lines += dispersion_warnings(found, DISPERSION_PARTS)
+    lines += dispersion_warnings(found, DISPERSION_PARTS) + lemma_warnings(words, lemmas)
     return lambda ax: ents_dispersion_plot(sequence, targets, ax=ax), lines
 
 

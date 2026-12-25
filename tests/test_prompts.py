@@ -8,6 +8,7 @@ from ents_mcp.prompts import (
     COMPARE_PATHS,
     COMPARE_SOURCE,
     FROM_CONVERSATION,
+    LIKE_FILE,
     READ_WARNINGS,
     SOURCE,
     TRUNCATED,
@@ -128,6 +129,31 @@ def test_text_source(prompt, argument):
     """A path to a file or a link to a dataset in the argument goes to the tools in path"""
     message = prompt(f" {argument} ")
     assert message.endswith(SOURCE.format(source=argument))
+    assert "came incomplete" not in message
+
+
+@pytest.mark.parametrize("quote", ["'", '"'])
+def test_quoted_source(quote):
+    """The quotes around a path are not a part of it"""
+    message = verse_review(f"{quote}~/letter.txt{quote}")
+    assert message.endswith(SOURCE.format(source="~/letter.txt"))
+    message = compare_review(f"{quote}~/letter.txt{quote}", "The second text.")
+    assert (
+        COMPARE_SOURCE.format(label="A", source="~/letter.txt", paths=COMPARE_PATHS["A"])
+        in message
+    )
+
+
+@pytest.mark.parametrize(
+    "argument",
+    ["notes.txt", "./notes", "@notes.txt", "letters\\notes.md", "https://example.org/a"],
+)
+def test_like_file(argument):
+    """The name of a file is not a text the client cut: the model looks for its path"""
+    assert readability_review(argument).endswith(LIKE_FILE.format(argument=argument))
+    message = compare_review(argument, "The second text.")
+    assert LIKE_FILE.format(argument=argument) in message
+    assert message.endswith("Text B:\n\nThe second text.")
     assert "came incomplete" not in message
 
 

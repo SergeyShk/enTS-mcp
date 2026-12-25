@@ -91,6 +91,9 @@ def test_dispersion_lemma():
     lines = summary.splitlines()
     assert lines[0].startswith("leave: 3 occurrences, ")
     assert lines[1].startswith("elinor: 2 occurrences, ")
+    text = "He leaves the house. She leaves the town. The leaves of the trees fall."
+    _, _, summary = unpack(visualize("dispersion", text, words=("leaves",)))
+    assert "2 of the 3 occurrences of the form have the lemma leave" in summary
 
 
 def test_rhythm():

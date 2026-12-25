@@ -9,7 +9,7 @@ The tools of the MCP server [enTS-mcp](https://sergeyshk.github.io/enTS-mcp/) co
 
 ## Connection
 
-The tools of the server are `analyze_text`, `kwic`, `collocations`, `dispersion`, `keyness`, `compare_texts`, `visualize`, `find_texts` (in Claude Code `mcp__ents__analyze_text` and so on, from the plugin `ents` - `mcp__plugin_ents_ents__analyze_text`). If they are missing, do not replace the measurements with an estimate by eye: suggest that the user connect the server. It needs [uv](https://docs.astral.sh/uv/getting-started/installation/), which downloads the package and Python itself; only the bundle for Claude Desktop does without uv.
+The tools of the server are `analyze_text`, `kwic`, `collocations`, `dispersion`, `keyness`, `compare_texts`, `visualize`, `find_texts` (in Claude Code `mcp__ents__analyze_text` and so on, from the plugin `ents` - `mcp__plugin_ents_ents__analyze_text`). If they are missing, do not replace the measurements with an estimate by eye: suggest that the user connect the server. It needs [uv](https://docs.astral.sh/uv/getting-started/installation/), which downloads the package and Python itself; the bundle for Claude Desktop, pip and the Docker image do without it.
 
 - The plugin `ents` connects the server by itself in Claude Code and in Cowork on the user's computer. In the claude.ai chat and Claude Desktop the server of the plugin does not start: in Claude Desktop it is connected by the bundle `ents-mcp-<version>.mcpb` of the [latest release](https://github.com/SergeyShk/enTS-mcp/releases/latest) or by hand, as below. If in Claude Code the tools are missing even with the plugin, either uv is not installed or the first start, which downloads the package, took longer than the 30 seconds Claude Code waits: then the user reconnects the server in `/mcp`.
 - Claude Code without the plugin: `claude mcp add ents -- uvx ents-mcp` - for the current project, `claude mcp add --scope user ents -- uvx ents-mcp` - for all projects; then start a new session.
@@ -60,7 +60,7 @@ The same reviews are prompts of the server `readability_review`, `officialese_re
 ### Readability
 
 1. `analyze_text` with the groups `basic`, `readability`, `syntax`; if the grade of the readers is known - `reader_grade` and `norms_genre`.
-2. By the consensus grade and its reading name the school stage and the age of the reader. If the grade formulas, the reading ease and the Dale-Chall score disagree markedly, say so. With the grade of the readers compare the text with the norms of their stage by the features `level_*`.
+2. By the consensus grade and its reading name the school stage and the age of the reader. If the grade formulas, the reading ease and the Dale-Chall score disagree markedly, say so. With the grade of the readers judge by the features `level_*`, the norms of their stage: the stage of the consensus grade is nominal, for an informational text it runs above the grade of the readers.
 3. Explain what makes the text hard: the length of the sentences, long words, words of many syllables and unfamiliar words, the dependency distance and the depth of the tree, subordinate, participial and gerund clauses.
 4. Suggest specific edits with quotations: which sentences to split, which words to replace.
 
@@ -77,12 +77,12 @@ The same reviews are prompts of the server `readability_review`, `officialese_re
 1. `analyze_text` with the groups `verse` and `phon`.
 2. Name the meter and its feet (iambic, 5 feet - the iambic pentameter), assess the departures from it: strong places without a stress, inverted feet, missing and extra syllables. If the meter is not determined, suggest what verse it is: free verse, accentual verse, a poem too short to tell.
 3. Describe the rhyme by the schemes of the stanzas, the strophes and the form of the poem: perfect or imperfect (love - prove may have been a perfect rhyme for the poet: the sounds are those of today's American pronunciation); and the line endings: masculine, feminine, dactylic.
-4. Assess the sound patterns by the indices of alliteration and assonance of the group `phon` (repeated sounds, not the rhyme) and quote the lines where they are heard.
+4. Quote the lines where sounds are repeated. The indices of alliteration and assonance of the group `phon` tell only whether the repetitions gather in places, and only in a text of 100 words and more: they do not say that a poem has no alliteration.
 5. If the rhythm is worth showing, call `visualize` with `chart: rhythm`.
 
 ### Comparison of two texts
 
-1. `compare_texts` with `a` = [text A] and `b` = [text B]: the window size is chosen by the length of the texts. If there are fewer than two windows (a text of fewer than 200 words), compare the results of `analyze_text` for both texts.
+1. `compare_texts` with `a` = [text A] and `b` = [text B]: the window size is chosen by the length of the texts. If there are fewer than two windows (a text of fewer than 200 words), compare the results of `analyze_text` for both texts with the groups `basic`, `style`, `morph`, `syntax`.
 2. `keyness` with the text A and `reference` = the text B, then with `positive: false`: these are the words more and less frequent in A than in B.
 3. With one text per corpus the differences may be features of the text, not of the author or the genre.
-4. Describe the main differences by the features with the largest absolute Cliff's delta and by the keywords, with quotations from both texts.
+4. If the response says that no difference is significant, call `compare_texts` once more with `window: 100`; if there is still none, say so first and give the features as observations on these texts, not as differences of style. Otherwise describe the differences with `p_holm` below 0.05, the largest absolute Cliff's delta first, and the keywords, with quotations from both texts.

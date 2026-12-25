@@ -27,6 +27,7 @@ OTHER_NAMES = {
     "interpretation",
     "description",
     "found",
+    "p_holm",
     "warnings",
     "query",
 }
@@ -73,8 +74,11 @@ async def test_names():
     pairs = re.findall(r"`(\w+): (\w+)`", TEXT)
     assert pairs
     for name, value in pairs:
-        schema = parameters[name]
-        assert value in (["true", "false"] if schema["type"] == "boolean" else schema["enum"])
+        schema = parameters[name].get("anyOf", [parameters[name]])[0]
+        if schema["type"] == "integer":
+            assert value.isdigit()
+        else:
+            assert value in (["true", "false"] if schema["type"] == "boolean" else schema["enum"])
 
 
 def test_install_commands():

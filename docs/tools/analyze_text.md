@@ -1,7 +1,7 @@
 # Text statistics
 
 ``` {.python .signature}
-analyze_text(text="", path=null, groups=["basic", "readability"], distributions=false, reader_grade=null, norms_genre="fiction", blank_lines=false, descriptions=true, per_text=[])
+analyze_text(text="", path=null, groups=["basic", "readability"], distributions=false, reader_grade=null, norms_genre=null, blank_lines=false, descriptions=true, per_text=[])
 ```
 
 Measures a text with the statistics of enTS by groups: only the requested groups are computed, and each one becomes a key of the response. A statistic comes with its value, share or reading by a scale, if there is one, and with a description of what it computes. The `warnings` key tells when the values are unstable or meaningless for this text. Descriptions known from a previous call need not be requested again: `descriptions=false` gives a shorter response. For a [query link](find_texts.md) the groups are computed over all its texts together, and `per_text` gives the chosen statistics for every text as a table with a summary over the corpus.
@@ -60,7 +60,7 @@ Shakespeare's Sonnet 18:
 | `groups` | `array[string]` | `["basic", "readability"]` | [Groups](#groups) of statistics; each is a key of the response |
 | `distributions` | `boolean` | `false` | Add the distributions of words by letters and syllables and of punctuation marks by type (the `basic` group) |
 | `reader_grade` | `integer` | `null` | School grade of the readers, from 1 to 12, for the [norms of the stages](#norms) (the `readability` group); not given - the consensus grade of the text |
-| `norms_genre` | `string` | `"fiction"` | Genre of the norms of the stages (the `readability` group): `fiction` - stories, `informational` - essays, speeches, documents and popular science |
+| `norms_genre` | `string` | `null` | Genre of the norms of the stages (the `readability` group): `fiction` - stories, `informational` - essays, speeches, documents and popular science; not given - fiction, with a warning |
 | `blank_lines` | `boolean` | `false` | A paragraph is the part of the text between blank lines rather than a line (the `cohesion` group): for a text whose lines are wrapped inside its paragraphs |
 | `descriptions` | `boolean` | `true` | Add descriptions to the statistics |
 | `per_text` | `array[string]` | `[]` | Statistics «group.key» (`verse.meter`, `readability.consensus_grade`), up to 10, for every text of the link in `path`: the response is a table of texts instead of the groups |
@@ -113,7 +113,7 @@ On a text shorter than 30 sentences the formulas are unstable, and the response 
 
 #### Norms of the school stages { #norms }
 
-The features `level_*` - sentence length, word length, the share of words of three or more syllables, MTLD and the consensus grade - are compared with the texts that pupils of a school stage read: `norm` holds the quartiles of those texts, `stage` names the stage, and the reading says whether the feature is below, within or above the norm. The stage is that of `reader_grade`; without it the stage comes from the consensus grade of the text, which is not the grade of its readers, and `level_consensus_grade` is not given. Fiction has norms for grades 1-5 and 9-12, informational texts for grades 1-12; at the other stages, above grade 12 too, the features are not given, and a warning says so.
+The features `level_*` - sentence length, word length, the share of words of three or more syllables, MTLD and the consensus grade - are compared with the texts that pupils of a school stage read: `norm` holds the quartiles of those texts, `stage` and `genre` name the stage and the genre, and the reading says whether the feature is below, within or above the norm. The stage is that of `reader_grade`; without it the stage comes from the consensus grade of the text, which is not the grade of its readers, and `level_consensus_grade` is not given. Fiction has norms for grades 1-5 and 9-12, informational texts for grades 1-12; at the other stages, above grade 12 too, the features are not given, and a warning says so.
 
 </div>
 
@@ -230,6 +230,7 @@ A key for each requested group and `warnings`. A statistic of a group is an obje
 | `share` | `number` / `object` | Share of all words or characters, if there is one |
 | `interpretation` | `string` | Reading by a scale or a norm of enTS, if there is one: the school stage and age of the reader, the band of a scale, the place against a norm |
 | `stage` | `string` | For the features `level_*`: the school stage whose norm is taken |
+| `genre` | `string` | For the features `level_*`: the genre whose norm is taken |
 | `norm` | `array[number]` | For the features `level_*`: the quartiles of the texts of the stage |
 | `count` | `integer` | For the markers of officialese and the phrasal verbs: the number of occurrences |
 | `found` | `object` | For the markers of officialese and the phrasal verbs: the words and phrases found with their frequencies, up to the 20 most frequent |

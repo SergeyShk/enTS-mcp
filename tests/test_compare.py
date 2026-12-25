@@ -106,7 +106,9 @@ def test_keyness_ngrams_sentences():
 
 
 def test_keyness_ngrams_dictionary(dicts):
-    with pytest.raises(ToolError, match=r"^The frequency dictionary holds words: the n-grams"):
+    with pytest.raises(
+        ToolError, match=r"^Phrases \(n from 2\) are compared only with a reference"
+    ):
         keyness(REFERENCE, n=2)
 
 
@@ -165,6 +167,11 @@ def test_keyness_dictionary_words(dicts):
 def test_keyness_reference_errors(text, reference, message):
     with pytest.raises(ToolError, match=message):
         keyness(text, reference=reference)
+
+
+def test_keyness_empty_path(dicts):
+    """An empty path is a path not given: the reference is the dictionary"""
+    assert keyness(CAT, reference_path="") == keyness(CAT)
 
 
 def test_keyness_paths(tmp_path):
@@ -253,7 +260,32 @@ def test_compare_texts_single_texts(seeds):
         "Corpus A has one text: the interval of the difference of the medians is undefined"
     )
     assert not_significant.startswith("No difference is significant after Holm's correction")
-    assert "windows in A: 2, in B: 2" in not_significant
+    assert "windows in A: 2, in B: 2. So few windows do not show" in not_significant
+    assert "it needs more text, and" in not_significant
+
+
+def test_compare_texts_equal(seeds):
+    """Without a difference 20 windows are enough to say so, on fewer the test misses many"""
+    result = compare_texts([seeds * 8], [seeds * 8], window=100)
+    assert result["n_windows"] == {"a": 21, "b": 21}
+    assert {item["cliff_delta"] for item in result["features"]} == {0.0}
+    assert result["warnings"][-1].endswith(
+        "in A: 21, in B: 21. The windows are enough, and no difference of the corpora is found"
+    )
+    fewer = compare_texts([seeds * 7], [seeds * 8], window=100)["warnings"][-1]
+    assert "in A: 18, in B: 21. So few windows do not show that the corpora are alike" in fewer
+
+
+@pytest.mark.parametrize(("n_windows", "expected"), [(4, 1), (5, 0)])
+def test_compare_texts_few_windows(seeds, monkeypatch, n_windows, expected):
+    """A significant difference of a corpus of fewer than 5 windows gets a warning"""
+    row = dict.fromkeys(COMPARISON_FIELDS.values(), 1.0) | {"p_holm": 0.01}
+    table = pd.DataFrame(row | {"n_texts_A": 2, "n_texts_B": 2}, index=["feature"])
+    monkeypatch.setattr(ents.corpus, "compare_corpora", lambda *args, **kwargs: table)
+    warnings = compare_texts([seeds] * n_windows, [seeds] * 60, whole_texts=True)["warnings"]
+    found = [item for item in warnings if item.startswith("The significance is unreliable")]
+    assert len(found) == expected
+    assert all(f"windows in A: {n_windows}, in B: 60" in item for item in found)
 
 
 def test_compare_texts_lost_rests(seeds):
@@ -287,7 +319,7 @@ def test_compare_texts_min_window(seeds):
         for label, lost, total in (("A", 66, 266), ("B", 70, 270))
     ]
     significance = next(item for item in warnings if item.startswith("No difference"))
-    assert "It needs more text; Cliff's delta" in significance
+    assert "it needs more text, and Cliff's delta" in significance
 
 
 def test_compare_texts_auto_window(seeds):
@@ -301,7 +333,7 @@ def test_compare_texts_whole(seeds):
     result = compare_texts([seeds, seeds * 2], [POEM, POEM * 2], whole_texts=True)
     assert result["window"] is None
     assert result["n_windows"] == result["n_texts"] == {"a": 2, "b": 2}
-    assert any("It needs more texts; Cliff's delta" in item for item in result["warnings"])
+    assert any("it needs more texts, and Cliff's delta" in item for item in result["warnings"])
 
 
 def test_compare_texts_paths(tmp_path, seeds):

@@ -38,4 +38,6 @@ A text in a file or in a dataset is named by an absolute path or a [link](tools/
 /mcp__ents__readability_review ~/letters/letter.txt
 ```
 
+Claude Code cuts a path with spaces too: name such a file in a message.
+
 Other clients show MCP prompts in their own way, often as a form with a field for every argument: there a whole text can be passed as an argument.

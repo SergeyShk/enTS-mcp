@@ -16,13 +16,13 @@ from ents_mcp.datasets import (
     DATASETS,
     FILTERS,
     VERSE_LINES,
-    author_hint,
     dataset_filters,
     datasets_status,
     find_texts,
     is_writable,
     record_text,
     split_parts,
+    words_hint,
 )
 from ents_mcp.inputs import read_file, read_sources, restrict_files
 from ents_mcp.tools import analyze_text
@@ -340,15 +340,50 @@ def test_empty_hints(literature):
     ids=["all", "none", "some"],
 )
 def test_author_hint(poetry, monkeypatch, author, hint):
-    """The words of the query are whole words of the names, the authors are named up to HINT_AUTHORS"""
-    monkeypatch.setattr("ents_mcp.datasets.HINT_AUTHORS", 2)
-    assert author_hint("eighteenth_century_poetry", author) == hint
+    """The words of the query are whole words of the names, the authors are named up to HINT_NAMES"""
+    monkeypatch.setattr("ents_mcp.datasets.HINT_NAMES", 2)
+    assert words_hint("eighteenth_century_poetry", "author", author) == hint
+
+
+@pytest.mark.parametrize(
+    ("filters", "hint"),
+    [
+        (
+            {"author": "Austin"},
+            "No author of the dataset english_literature has a word of «Austin»; close to it: "
+            "Jane Austen",
+        ),
+        (
+            {"title": "The Poetry & the Prose"},
+            "No title of the dataset english_literature has all the words of «The Poetry & the "
+            "Prose»; with some of them: Poetry",
+        ),
+        ({"title": "The"}, "No title of the dataset english_literature has a word of «The»"),
+    ],
+    ids=["misspelled", "title", "stopword"],
+)
+def test_words_hint(literature, filters, hint):
+    """An empty result names the closest authors and titles"""
+    assert find_texts("english_literature", **filters)["warnings"] == [hint]
+
+
+def test_title_hint_other_filter(literature):
+    """The title is in the dataset, and another filter leaves nothing"""
+    assert find_texts("english_literature", title="Poetry", genre="drama")["warnings"] == []
+
+
+@pytest.mark.parametrize("country", ["US", "usa", "America", "United States"])
+def test_country_names(literature, country):
+    """The usual names of the United States are not parts of the names of other countries"""
+    texts = find_texts("english_literature", country=country)["texts"]
+    assert {item["country"] for item in texts} == {"United States"}
+    assert len(read_sources("", f"{LITERATURE_LINK}?country={country}")) == len(texts)
 
 
 def test_country_hint(literature):
     """A country that matches nothing gives the countries of the dataset"""
-    assert find_texts("english_literature", country="America")["warnings"] == [
-        "No country of the dataset english_literature matches «America»; the countries: England, "
+    assert find_texts("english_literature", country="Britain")["warnings"] == [
+        "No country of the dataset english_literature matches «Britain»; the countries: England, "
         "Ireland, United States"
     ]
     assert find_texts("english_literature", country="England", genre="drama")["warnings"] == []
