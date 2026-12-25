@@ -1113,7 +1113,7 @@ wheels = [
 
 [[package]]
 name = "ents-mcp"
-version = "0.1.0.dev6"
+version = "0.1.0.dev7"
 source = { editable = "." }
 dependencies = [
     { name = "caio" },
@@ -1157,7 +1157,7 @@ requires-dist = [
     { name = "enmorph", specifier = ">=0.1.1,<0.2" },
     { name = "fastmcp", specifier = ">=4,<5" },
     { name = "platformdirs", specifier = ">=4" },
-    { name = "pyents", extras = ["viz"], specifier = ">=0.3,<0.4" },
+    { name = "pyents", extras = ["viz"], specifier = ">=1.0,<1.1" },
 ]
 
 [package.metadata.requires-dev]
@@ -2838,7 +2838,7 @@ wheels = [
 
 [[package]]
 name = "pyents"
-version = "0.3.0"
+version = "1.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyseg" },
@@ -2846,9 +2846,9 @@ dependencies = [
     { name = "enmorph" },
     { name = "ensyntax" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/cb/9f/619c51defbd6e3f11db29491e28bfa0e9536ba9b003cc012e111e1d7fe53/pyents-0.3.0.tar.gz", hash = "sha256:7d7d7c8f7591e226827361f531cc329c315d1932ad88cb7fd1eea9075da9b3e1", size = 1168860, upload-time = "2026-12-24T15:13:06.754Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/5f/0c/582c40996259a485bb857a11b37b79929fefb1c58d2c46b8cd776e46d81d/pyents-1.0.0.tar.gz", hash = "sha256:ec09de9a88805aa55bc0078c42985bad91b3689711726d12ed3bbd91852b5b68", size = 1174872, upload-time = "2026-12-25T02:05:12.6Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/6f/49/3e0dee38ba861d8415192c95fd51e2a9d1c79b91327b159f1d4b8cafaedd/pyents-0.3.0-py3-none-any.whl", hash = "sha256:aa3d8264408d4b1c3a11509feb50978f96bfdc6fda5de914c822fbc020006060", size = 1184941, upload-time = "2026-12-24T15:13:05.215Z" },
+    { url = "https://files.pythonhosted.org/packages/ec/d7/e3453096e184e6cebf2bd5816c86d6bffb07f3165a9aa7b0f1e7aaee2aa5/pyents-1.0.0-py3-none-any.whl", hash = "sha256:8d305862a088a28b198f21887c8eef0ce0ed04805b3668ea211615933891a1d2", size = 1190495, upload-time = "2026-12-25T02:05:11.175Z" },
 ]
 
 [package.optional-dependencies]

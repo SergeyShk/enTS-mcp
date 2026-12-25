@@ -25,7 +25,7 @@ STYLE_NOTES = {
     "verbal_nouns": "nouns in -tion, -sion, -ment, -ance, -ence (decision, payment) and the "
     "nouns of a verb with another suffix or without one (approval, use), by lemma, without the "
     f"frequent nouns of other origins (station, moment); hidden verbs, {OFFICIALESE}. The "
-    "suffix also catches rarer nouns that come from no verb (regiment, pigment): sift them "
+    "suffix also catches rarer nouns that come from no verb (pigment, parchment): sift them "
     "out of found",
     "compound_prepositions": "prior to, in accordance with, for the purpose of and the like; "
     f"{OFFICIALESE}",

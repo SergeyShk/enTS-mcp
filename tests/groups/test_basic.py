@@ -24,6 +24,12 @@ def test_basic_group():
     assert list(stats["letters_entropy"]) == ["value", "description"]
 
 
+def test_words_without_vowels():
+    """The words the description of n_words names: km and hmm have no syllables, NHS has three"""
+    stats, _ = basic_group(Analysis("The NHS is 5 km away, hmm."))
+    assert stats["n_syllables"]["value"] == 7
+
+
 def test_basic_thresholds():
     """The descriptions name the thresholds the values were computed with"""
     bs = BasicStats(TEXT)

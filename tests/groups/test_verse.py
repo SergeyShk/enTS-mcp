@@ -30,7 +30,7 @@ def test_verse_group():
     assert all(meter in stats["meter"]["description"] for meter in VERSE_METERS)
     assert (stats["meter"]["value"], stats["n_feet"]["value"]) == ("iambic", 5)
     assert stats["rhyme_schemes"]["value"] == {"ABABCDCDEFEFGG": 1}
-    assert stats["rhymes"]["value"] == {"perfect": 10, "imperfect": 4}
+    assert stats["rhymes"]["value"] == {"perfect": 12, "imperfect": 2}
     assert stats["strophes"]["value"] == {}
     assert stats["form"]["value"] == "Shakespearean sonnet"
     assert "at most 4 lines away" in stats["p_rhymed"]["description"]

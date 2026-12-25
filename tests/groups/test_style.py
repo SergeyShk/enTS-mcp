@@ -34,6 +34,15 @@ def test_style_group(seeds):
     assert warnings == []
 
 
+def test_verbal_noun_examples():
+    """The nouns to sift out in the note are counted, the frequent nouns of other origins are not"""
+    text = "The pigment and the parchment came to the station in a moment."
+    assert style_group(Analysis(text))[0]["verbal_nouns"]["found"] == {
+        "pigment": 1,
+        "parchment": 1,
+    }
+
+
 @pytest.mark.parametrize(
     ("text", "interpretation"),
     [

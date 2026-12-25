@@ -123,7 +123,7 @@ def officialese_review(text: str = "") -> str:
 1. Call analyze_text with the groups style and syntax.
 2. {READ_WARNINGS}
 3. Read the mean sentence length (style) and the share of the passive (syntax) by the norms of plain English, which are in the resource ents://scales/style.
-4. Assess the markers of the administrative style, which have no norms: verbal nouns (the count also takes rarer nouns with the same suffixes that do not come from verbs - regiment, pigment: leave them out), compound prepositions and clichés (style), split predicates, chains of complements with of, noun strings and the ratio of nouns to verbs (syntax).
+4. Assess the markers of the administrative style, which have no norms: verbal nouns (the count also takes rarer nouns with the same suffixes that do not come from verbs - pigment, parchment: leave them out), compound prepositions and clichés (style), split predicates, chains of complements with of, noun strings and the ratio of nouns to verbs (syntax).
 5. Give examples: the words and phrases of the markers of style are in their found; find the constructions of syntax in the text yourself; to show all the occurrences of a word in context, call kwic.
 6. For every example suggest a plain replacement: "make a decision" - "decide", "prior to" - "before", "utilize" - "use", "the form must be completed by the applicant" - "you must complete the form".
 
