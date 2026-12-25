@@ -144,9 +144,9 @@ def test_keyness_rare():
 
 
 def test_keyness_dictionary_words(dicts):
-    """Against the dictionary a contraction is two words, numbers and initials are not compared
-    nor counted in n_words"""
-    text = "J. Woods doesn’t read the cat's 20 books in the U.S."
+    """Against the dictionary a contraction is two words; numbers, initials and words with a digit
+    or a hyphen are not compared nor counted in n_words"""
+    text = "J. Woods doesn’t read the cat's 20 books in the U.S. 16th e-mail"
     assert dictionary_words(text) == 11
     assert keyness(text, min_freq=1)["n_words"] == 11
     with pytest.raises(ToolError, match=r"^Only the words of Latin letters are compared"):

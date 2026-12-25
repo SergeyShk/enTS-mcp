@@ -1,4 +1,5 @@
 import json
+from itertools import chain
 from typing import get_args
 
 import pytest
@@ -19,7 +20,6 @@ from ents_mcp.corpus import (
     kwic,
     one_word,
     sentence_words,
-    text_words,
 )
 
 TEXT = "The cat sleeps. The cats play in the garden, and the cat watches the cats. The dog sleeps."
@@ -116,18 +116,18 @@ def test_sentence_words():
     )
 
 
-def test_text_words_abbreviations():
+def test_sentence_words_abbreviations():
     """An abbreviation is one word with the period and without it, which the end of a sentence splits off"""
     text = "He met Mr. Brown in the U.S. Army. She left the U.S."
     for lemmatize in (True, False):
-        words = text_words(text, lemmatize)
+        words = list(chain(*sentence_words(text, lemmatize)))
         assert words.count("u.s") == 2
         assert "mr" in words
 
 
 def test_collocations(seeds):
     result = collocations(seeds, top_n=5)
-    expected = ents_collocations(text_words(seeds, lemmatize=True), top_n=5)
+    expected = ents_collocations(list(chain(*sentence_words(seeds, lemmatize=True))), top_n=5)
     assert result["n_words"] == 267
     assert [
         (pair["left"], pair["right"], pair["freq_pair"], pair["score"])
@@ -144,7 +144,9 @@ def test_collocations_node(seeds):
     assert result["collocations"]
     assert all("seed" in (pair["left"], pair["right"]) for pair in result["collocations"])
     assert collocations(seeds, node="Seeds", lemmatize=False, min_freq=1)["collocations"]
-    with pytest.raises(ToolError, match=r"^One word is needed, got 'a seed'$"):
+    with pytest.raises(
+        ToolError, match=r"^One word is needed, got 'a seed': it is read as a, seed$"
+    ):
         collocations(seeds, node="a seed")
 
 
@@ -192,7 +194,7 @@ def test_collocations_not_found():
 
 def test_dispersion(seeds):
     result = dispersion(seeds, words=["Seeds", "seed", "the", "dog"], parts=5)
-    sequence = text_words(seeds, lemmatize=True)
+    sequence = list(chain(*sentence_words(seeds, lemmatize=True)))
     assert result["n_words"] == len(sequence)
     assert [item["word"] for item in result["words"]] == ["seed", "the", "dog"]
     expected = ents_dispersion(sequence, parts=5, word="the")[0]
@@ -211,7 +213,8 @@ def test_dispersion(seeds):
 
 def test_dispersion_frequent(seeds):
     """A word at least as frequent as the number of parts gets no warning"""
-    assert dispersion(seeds, words=["the"], parts=5)["warnings"] == []
+    freq = dispersion(seeds, words=["the"])["words"][0]["freq"]
+    assert dispersion(seeds, words=["the"], parts=freq)["warnings"] == []
 
 
 def test_dispersion_top(seeds):
@@ -225,15 +228,29 @@ def test_dispersion_errors():
         dispersion("The cat", parts=5)
 
 
-def test_query_lemma_in_text():
-    """A word of the query without context is the one of its lemmas that occurs in the text"""
-    leaves = "The leaves fell. Dry leaves lay on the ground."
-    assert collocations(leaves, node="leaves", min_freq=1)["warnings"] == []
-    found = dispersion(leaves, words=["leaves"], parts=2)["words"][0]
-    assert (found["word"], found["freq"]) == ("leaf", 2)
-    # The word form of the query is a lemma itself and occurs in the text: it goes before the other lemma
-    saw = "He saw a tree. The saw was sharp. He saw a man."
-    assert dispersion(saw, words=["saw"], parts=2)["words"][0]["word"] == "saw"
+def test_query_lemma_of_form():
+    """A word of the query goes by the lemma its form has most often in the text"""
+    leaves = (
+        "The leaves fell. Dry leaves lay on the ground. He leaves. They leave us, we leave them."
+    )
+    assert dispersion(leaves, words=["leaves"], parts=2)["words"][0]["word"] == "leaf"
+    assert collocations(leaves, node="leaves", side="left", min_freq=1)["warnings"] == []
+    # One thought that is a noun does not take the word from the three that are verbs
+    thought = "He thought of her. She thought it over, and they thought too. A thought came."
+    found = dispersion(thought, words=["thought"], parts=2)["words"][0]
+    assert (found["word"], found["freq"]) == ("think", 3)
+
+
+def test_query_lemma_of_analyses():
+    """A form that is not in the text goes by the lemma of its analyses that is most frequent there"""
+    for text, lemma in (
+        ("A leaf fell. The leaf is dry. I leave.", "leaf"),
+        ("A leaf fell. They leave us, and we leave them.", "leave"),
+    ):
+        assert dispersion(text, words=["leaves"], parts=2)["words"][0]["word"] == lemma
+    result = dispersion(TEXT, words=["mice"], parts=2)
+    assert result["words"][0]["word"] == "mouse"
+    assert result["warnings"] == ["The words are not in the text: mouse"]
 
 
 def test_query_name():
@@ -244,11 +261,24 @@ def test_query_name():
         assert (found["word"], found["freq"]) == ("woods", 2)
 
 
-def test_query_acronym():
-    """The pronoun us of the query is not the US"""
-    text = "The US helped us. They saw us in the US. The US won."
-    assert dispersion(text, words=["us"], parts=2)["words"][0]["word"] == "we"
-    assert dispersion(text, words=["US"], parts=2)["words"][0]["freq"] == 3
+@pytest.mark.parametrize(
+    ("text", "query", "word", "freq"),
+    [
+        ("The US helped us. They saw us in the US. The US won.", "us", "we", 2),
+        ("The US helped us. They saw us, and we saw the US.", "US", "us", 2),
+        ("The US won. They live in the US.", "us", "we", 0),
+        ("They saw us. We saw them.", "US", "us", 0),
+        ("NASA flew. A ship of NASA.", "nasa", "nasa", 2),
+        ("He hid the box. She hid too.", "hid", "hide", 2),
+        ("The top is red. The tops are green, and the tops are flat.", "tops", "top", 3),
+        ("The cats saw me. I saw the cats.", "CATS", "cat", 2),
+        ("The cats saw me. I saw the cats.", "i", "i", 2),
+    ],
+)
+def test_query_acronym(text, query, word, freq):
+    """The pronoun us of the query is not the US, and the US is not the pronoun"""
+    found = dispersion(text, words=[query], parts=2)["words"][0]
+    assert (found["word"], found["freq"]) == (word, freq)
 
 
 def test_one_word():
@@ -259,7 +289,7 @@ def test_one_word():
     with pytest.raises(ToolError, match=r"^One word is needed, got '...'$"):
         one_word("...", lemmatize=True)
     with pytest.raises(
-        ToolError, match=r"with lemmatize a contraction is the lemmas of its words \(do, not\)$"
+        ToolError, match=r"""^One word is needed, got "don't": it is read as do, not$"""
     ):
         one_word("don't", lemmatize=True)
 
