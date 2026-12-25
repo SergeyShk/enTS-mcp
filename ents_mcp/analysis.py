@@ -1,18 +1,21 @@
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cached_property
 from typing import TYPE_CHECKING, Any, Literal
 
 if TYPE_CHECKING:
+    from anyseg import Document
     from ents import BasicStats
 
 NormsGenre = Literal["fiction", "informational"]
 GroupResult = tuple[dict[str, Any], list[str]]
 
 SIGNIFICANT_DIGITS = 4
-# The groups readability and unadapted_readability do not count numbers as words, the others do
+# The groups readability, unadapted_readability, lexical and verse do not count numbers as words
 NO_WORDS_WARNING = "The group {group} is not computed: the text has no words, and numbers are not counted as words"
 UNDEFINED_PREFIX = "Undefined on this text: "
+OTHER_REASON = "the value is undefined on such a text"
 
 
 @dataclass(frozen=True)
@@ -25,11 +28,14 @@ class Options:
         reader_grade (int | None): Grade of the reader for the norms of the school stages;
             None - the consensus grade of the text
         norms_genre (str): Genre of the norms of the school stages of enTS
+        blank_lines (bool): A paragraph of the group cohesion is a part of the text between
+            blank lines, not a line
     """
 
     distributions: bool = False
     reader_grade: int | None = None
     norms_genre: NormsGenre = "fiction"
+    blank_lines: bool = False
 
 
 class Analysis:
@@ -37,7 +43,8 @@ class Analysis:
     Text with the settings and the enTS objects shared by the statistic groups
 
     Description:
-        The basic statistics of the group basic are computed on first access
+        The basic statistics of the group basic and the parsed document of the groups
+        cohesion and syntax are computed on first access
 
     Arguments:
         text (str): Text in English
@@ -58,6 +65,13 @@ class Analysis:
         from ents import BasicStats
 
         return BasicStats(self.text, normalize=True)
+
+    @cached_property
+    def document(self) -> "Document":
+        """Document of anySeg with the morphology and the dependency tree"""
+        from ents import parse_document
+
+        return parse_document(self.text)
 
 
 def clean(value: Any) -> Any:
@@ -138,3 +152,31 @@ def undefined_warnings(stats: dict[str, dict[str, Any]], reason: str) -> list[st
     if not names:
         return []
     return [f"{UNDEFINED_PREFIX}{', '.join(names)} - {reason}"]
+
+
+def reason_warnings(
+    stats: dict[str, dict[str, Any]], reasons: Mapping[str, str], other: str = OTHER_REASON
+) -> list[str]:
+    """
+    Warnings about the statistics undefined on the text, one for every reason
+
+    Arguments:
+        stats (dict[str, dict[str, Any]]): Statistics of a group
+        reasons (Mapping[str, str]): Why the value of a statistic is undefined, by its name
+        other (str): Reason of the statistics that are not in reasons
+
+    Returns:
+        list[str]: Warnings in the order of the statistics
+
+    Example:
+        >>> reason_warnings({"p_modal": {"value": None}}, {"p_modal": "no finite forms"})
+        ['Undefined on this text: p_modal - no finite forms']
+    """
+    by_reason: dict[str, dict[str, dict[str, Any]]] = {}
+    for name, item in stats.items():
+        by_reason.setdefault(reasons.get(name, other), {})[name] = item
+    return [
+        warning
+        for reason, items in by_reason.items()
+        for warning in undefined_warnings(items, reason)
+    ]

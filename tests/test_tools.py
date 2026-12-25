@@ -22,14 +22,17 @@ def test_analyze_text():
 def test_analyze_text_options():
     result = analyze_text(
         TEXT,
-        groups=("diversity", "basic", "basic", "readability"),
+        groups=("diversity", "basic", "basic", "readability", "cohesion"),
         distributions=True,
         reader_grade=10,
         norms_genre="informational",
+        blank_lines=True,
     )
-    options = Options(distributions=True, reader_grade=10, norms_genre="informational")
-    assert list(result) == ["diversity", "basic", "readability", "warnings"]
-    for group in ("basic", "readability"):
+    options = Options(
+        distributions=True, reader_grade=10, norms_genre="informational", blank_lines=True
+    )
+    assert list(result) == ["diversity", "basic", "readability", "cohesion", "warnings"]
+    for group in ("basic", "readability", "cohesion"):
         assert result[group] == GROUPS[group](Analysis(TEXT, options))[0]
     assert "level_consensus_grade" in result["readability"]
 

@@ -8,7 +8,10 @@ INSTRUCTIONS = """Statistics of English texts computed by the enTS library. The 
 Which tasks to call them for:
 - for which age and school stage a text is, how hard it is - analyze_text with the groups basic and readability;
 - lexical diversity, how rich the vocabulary is - analyze_text with the group diversity;
-- readability formulas of German and Italian for comparison with other tools - analyze_text with the group unadapted_readability.
+- how rare the words of a text are - the group lexical; parts of speech and forms - morph; sentence structure, passive, phrasal verbs - syntax; links between sentences - cohesion;
+- whether a text is plain English, officialese - the groups style and syntax;
+- the meter, rhyme and form of a poem - the group verse; the sound of a text - phon;
+- readability formulas of German and Italian for comparison with other tools - the group unadapted_readability.
 
 Pass a text from a file through path instead of sending it whole."""
 READ_ONLY = {"readOnlyHint": True, "idempotentHint": True, "openWorldHint": False}

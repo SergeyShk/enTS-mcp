@@ -36,6 +36,8 @@ async def test_tools():
         assert tool.annotations.read_only_hint
         assert tool.annotations.idempotent_hint
         assert not tool.annotations.open_world_hint
+        # Claude Code cuts a longer description of a tool loaded upfront
+        assert len(tool.description) <= 4096
     tool = tools["analyze_text"]
     assert "required" not in tool.input_schema
     assert tool.description.startswith("Measure an English text")
@@ -44,6 +46,13 @@ async def test_tools():
         "basic",
         "readability",
         "diversity",
+        "morph",
+        "phon",
+        "cohesion",
+        "style",
+        "lexical",
+        "verse",
+        "syntax",
         "unadapted_readability",
     ]
     assert groups["default"] == ["basic", "readability"]
@@ -67,7 +76,8 @@ async def test_call():
         ({"text": TEXT, "groups": []}, "at least 1 item"),
         (
             {"text": TEXT, "groups": ["unknown"]},
-            "Input should be 'basic', 'readability', 'diversity' or 'unadapted_readability'",
+            "Input should be 'basic', 'readability', 'diversity', 'morph', 'phon', 'cohesion', "
+            "'style', 'lexical', 'verse', 'syntax' or 'unadapted_readability'",
         ),
     ],
 )

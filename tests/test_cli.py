@@ -4,6 +4,8 @@ import sys
 from importlib.metadata import version
 
 import pytest
+from ents.datasets import FreqDict
+from ents.exceptions import DownloadError
 
 import ents_mcp
 from ents_mcp import inputs
@@ -80,14 +82,89 @@ def test_module_import(runs):
     assert runs == []
 
 
-def test_interrupted(monkeypatch, capsys):
-    """Ctrl+C ends the server with the code 130 without a traceback"""
+@pytest.mark.parametrize("argv", [[], ["download"]])
+def test_interrupted(monkeypatch, capsys, argv):
+    """Ctrl+C ends the server and the download with the code 130 without a traceback"""
 
     def interrupt(*args, **kwargs):
         raise KeyboardInterrupt
 
     monkeypatch.setattr(mcp, "run", interrupt)
+    monkeypatch.setattr(FreqDict, "download", interrupt)
     with pytest.raises(SystemExit) as info:
-        main([])
+        main(argv)
     assert info.value.code == 130
     assert capsys.readouterr().err == ""
+
+
+@pytest.fixture
+def downloads(monkeypatch):
+    """A download without the network: writes an empty file and remembers force"""
+    calls = []
+
+    def download(self, force=False):
+        calls.append(force)
+        self._filepath.parent.mkdir(parents=True, exist_ok=True)
+        self._filepath.touch()
+
+    monkeypatch.setattr(FreqDict, "download", download)
+    return calls
+
+
+def test_download(downloads, runs, capsys, data_dir):
+    main(["download"])
+    assert capsys.readouterr().out.splitlines() == [
+        f"Data directory: {data_dir}",
+        "The frequency dictionary of Google Books Ngram: downloading...",
+        "The frequency dictionary of Google Books Ngram: downloaded",
+    ]
+    main(["download", "freq_dict"])
+    assert capsys.readouterr().out.splitlines()[1:] == [
+        "The frequency dictionary of Google Books Ngram: already downloaded"
+    ]
+    main(["download", "--force"])
+    assert downloads == [False, True]
+    assert runs == []
+
+
+def test_download_unknown(capsys, downloads):
+    with pytest.raises(SystemExit) as info:
+        main(["download", "freq_dict", "sonnets"])
+    assert info.value.code == 2
+    assert capsys.readouterr().err.splitlines()[-1] == (
+        "ents-mcp download: error: argument DATA: invalid choice: 'sonnets' (choose from "
+        "freq_dict)"
+    )
+    assert downloads == []
+
+
+@pytest.mark.parametrize(
+    ("error", "cause", "message"),
+    [
+        (
+            DownloadError("Cannot download the file freq_dict_v1.tar.xz"),
+            OSError("connection refused"),
+            "Cannot download the file freq_dict_v1.tar.xz (connection refused)",
+        ),
+        (
+            DownloadError("Cannot download the file: connection refused"),
+            OSError("connection refused"),
+            "Cannot download the file: connection refused",
+        ),
+        (PermissionError(13, "Permission denied"), None, "[Errno 13] Permission denied"),
+    ],
+    ids=["cause", "cause-once", "os-error"],
+)
+def test_download_error(monkeypatch, capsys, error, cause, message):
+    """A failed download prints its cause once and ends with the code 1"""
+
+    def fail(self, force=False):
+        raise error from cause
+
+    monkeypatch.setattr(FreqDict, "download", fail)
+    with pytest.raises(SystemExit) as info:
+        main(["download"])
+    assert info.value.code == 1
+    assert capsys.readouterr().err == (
+        f"The frequency dictionary of Google Books Ngram: cannot download - {message}\n"
+    )
