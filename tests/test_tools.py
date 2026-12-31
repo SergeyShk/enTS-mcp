@@ -1,5 +1,6 @@
 import re
 
+import ents
 import pytest
 from fastmcp.exceptions import ToolError
 
@@ -39,6 +40,20 @@ def test_analyze_text_options():
     for group in ("basic", "readability", "cohesion"):
         assert result[group] == GROUPS[group](Analysis(TEXT, options))[0]
     assert "level_consensus_grade" in result["readability"]
+
+
+def test_analyze_text_parsed_once(seeds, monkeypatch):
+    groups = ("morph", "style", "cohesion", "syntax")
+    apart = {group: GROUPS[group](Analysis(seeds))[0] for group in groups}
+    parsed = []
+    parse = ents.parse_document
+    monkeypatch.setattr(ents, "parse_document", lambda text: parsed.append(text) or parse(text))
+    result = analyze_text(seeds, groups=groups)
+    assert {group: result[group] for group in groups} == apart
+    assert parsed == [seeds]
+    # The morphology alone is several times faster than the parse
+    assert analyze_text(seeds, groups=("morph", "style"))["morph"] == apart["morph"]
+    assert parsed == [seeds]
 
 
 def test_analyze_text_warnings():

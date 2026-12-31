@@ -58,7 +58,7 @@ def morph_group(analysis: Analysis) -> GroupResult:
     from ents import MorphStats
     from ents.constants import MORPHOLOGY_MARKERS_BASE
 
-    ms = MorphStats(analysis.text)
+    ms = MorphStats(analysis.source)
     n_words = len(ms.words)
     result: dict[str, Any] = {}
     for name, counts in ms.get_stats(filter_none=True).items():
