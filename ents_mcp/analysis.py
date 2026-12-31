@@ -20,6 +20,8 @@ UNDEFINED_PREFIX = "Undefined on this text: "
 OTHER_REASON = "the value is undefined on such a text"
 # Characters of the lines or rows of a response in JSON
 RESPONSE_BUDGET = 40_000
+# The parse takes several times longer than the morphology the groups morph and style need
+PARSED_GROUPS = frozenset({"cohesion", "syntax"})
 # Prose does not have such sentences, a poem of a single sentence does
 MAX_SENT_WORDS = 100
 
@@ -90,15 +92,20 @@ class Analysis:
     Arguments:
         text (str): Text in English
         options (Options): Settings of the groups; None - the defaults
+        groups (Iterable[str]): Groups computed on the text
 
     Attributes:
         text (str): Text in English
         options (Options): Settings of the groups
+        parsed (bool): One of the groups needs the parsed document
     """
 
-    def __init__(self, text: str, options: Options | None = None) -> None:
+    def __init__(
+        self, text: str, options: Options | None = None, groups: Iterable[str] = ()
+    ) -> None:
         self.text = text
         self.options = Options() if options is None else options
+        self.parsed = not PARSED_GROUPS.isdisjoint(groups)
 
     @cached_property
     def basic(self) -> "BasicStats":
@@ -113,6 +120,11 @@ class Analysis:
         from ents import parse_document
 
         return parse_document(self.text)
+
+    @property
+    def source(self) -> "str | Document":
+        """Source of the groups morph and style: the document if the text is parsed anyway, or the text"""
+        return self.document if self.parsed else self.text
 
 
 def clean(value: Any) -> Any:

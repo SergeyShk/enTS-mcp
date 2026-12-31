@@ -91,7 +91,7 @@ def style_group(analysis: Analysis) -> GroupResult:
     """
     from ents import StyleStats
 
-    ss = StyleStats(analysis.text)
+    ss = StyleStats(analysis.source)
     n_words = len(ss.words)
     found = ss.markers()
     stats = {

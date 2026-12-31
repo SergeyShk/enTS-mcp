@@ -1,5 +1,6 @@
 import re
 
+import ents
 import pytest
 from fastmcp.exceptions import ToolError
 
@@ -39,6 +40,41 @@ def test_analyze_text_options():
     for group in ("basic", "readability", "cohesion"):
         assert result[group] == GROUPS[group](Analysis(TEXT, options))[0]
     assert "level_consensus_grade" in result["readability"]
+
+
+@pytest.fixture
+def stats_sources(monkeypatch):
+    """What the groups morph and style pass to the classes of enTS"""
+    sources = []
+    for name in ("MorphStats", "StyleStats"):
+        stats = getattr(ents, name)
+        monkeypatch.setattr(
+            ents, name, lambda source, stats=stats: sources.append(source) or stats(source)
+        )
+    return sources
+
+
+def test_analyze_text_parsed_once(seeds, stats_sources):
+    """The groups morph and style read the parsed document only if another group needs the parse"""
+    groups = ("morph", "style", "cohesion", "syntax")
+    apart = {group: GROUPS[group](Analysis(seeds))[0] for group in groups}
+    assert stats_sources == [seeds, seeds]
+    stats_sources.clear()
+    result = analyze_text(seeds, groups=groups)
+    assert {group: result[group] for group in groups} == apart
+    morph, style = stats_sources
+    assert morph is style
+    assert not isinstance(morph, str)
+    stats_sources.clear()
+    analyze_text(seeds, groups=("morph", "style"))
+    assert stats_sources == [seeds, seeds]
+
+
+def test_per_text_parsed_once(literature, stats_sources):
+    names = ("morph.p_infinitive", "syntax.tree_depth")
+    analyze_text(path=PROSE, per_text=names)
+    assert stats_sources
+    assert not any(isinstance(source, str) for source in stats_sources)
 
 
 def test_analyze_text_warnings():

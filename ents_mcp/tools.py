@@ -117,7 +117,7 @@ def analyze_text(
     if not groups:
         raise ToolError(f"No statistic groups are given; the groups: {', '.join(GROUPS)}")
     text = read_source(text, path)
-    analysis = Analysis(text, options)
+    analysis = Analysis(text, options, groups)
     result: dict[str, Any] = {}
     warnings = language_warnings(text) + markup_warnings(text)
     with ents_errors():
@@ -178,7 +178,7 @@ def texts_table(
     known: dict[str, dict[str, None]] = {group: {} for group in wanted}
     collected: list[str] = []
     for source in read_sources(text, path):
-        analysis = Analysis(source.text, options)
+        analysis = Analysis(source.text, options, wanted)
         found = language_warnings(source.text) + markup_warnings(source.text)
         row: dict[str, Any] = {"path": source.link, "title": source.title}
         for group, keys in wanted.items():
