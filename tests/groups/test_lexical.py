@@ -80,3 +80,12 @@ def test_numbers_only(group):
     """Numbers are no words for lexical and verse: the group is empty, the call does not fail"""
     name = group.__name__.removesuffix("_group")
     assert group(Analysis("2020 5.5")) == ({}, [NO_WORDS_WARNING.format(group=name)])
+
+
+def test_lexical_damaged_dict(damaged_dict):
+    """A damaged dictionary does not fail the call: the metrics by the dictionary are None with a warning"""
+    stats, warnings = lexical_group(Analysis(CAT))
+    assert stats["coverage"]["value"] is None
+    assert stats["p_top1000"]["value"] is not None
+    assert "is damaged: the metrics coverage, mean_ipm" in warnings[0]
+    assert "ents-mcp download --force" in warnings[0]

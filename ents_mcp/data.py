@@ -1,3 +1,4 @@
+from os import SEEK_END
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -32,7 +33,7 @@ def download_hint(what: str, target: str = "") -> str:
 
     Arguments:
         what (str): What is downloaded: «it», «the dictionaries», «a dataset»
-        target (str): Argument of the command: a dataset; empty - the dictionaries
+        target (str): Arguments of the command: a dataset, --force; empty - the dictionaries
 
     Returns:
         str: Sentence without the final period
@@ -67,3 +68,38 @@ def missing_warning(title: str, consequence: str) -> str:
         'The dictionary is not downloaded: the metrics are not computed. '
     """
     return f"{title} is not downloaded: {consequence}. {download_hint('it')}"
+
+
+def damaged_warning(title: str, consequence: str) -> str:
+    """
+    Warning about a dictionary that is downloaded but cannot be read
+
+    Arguments:
+        title (str): Name of the dictionary
+        consequence (str): What is not computed
+
+    Returns:
+        str: Warning with the command that downloads the dictionary again
+
+    Example:
+        >>> damaged_warning("The dictionary", "the metrics are not computed")[:57]
+        'The dictionary is damaged: the metrics are not computed. '
+    """
+    return f"{title} is damaged: {consequence}. {download_hint('it again', '--force')}"
+
+
+def freq_dict_damaged(dictionary: "FreqDict") -> bool:
+    """
+    Whether the downloaded file of the frequency dictionary is cut short: a whole one ends with a line break
+
+    Arguments:
+        dictionary (FreqDict): Frequency dictionary
+
+    Returns:
+        bool: True - the file is in place but cut short; False - it is whole or not downloaded
+    """
+    if dictionary.filepath is None:
+        return False
+    with Path(dictionary.filepath).open("rb") as file:
+        file.seek(max(file.seek(0, SEEK_END) - 1, 0))
+        return file.read() != b"\n"

@@ -108,9 +108,9 @@ ENTS_DATA_DIR=~/ents-data uvx ents-mcp download one_stop_english
 docker run -p 127.0.0.1:8000:8000 -v ~/ents-data/texts:/opt/ents-mcp/data/texts:ro ghcr.io/sergeyshk/ents-mcp
 ```
 
-The image accepts requests only to `localhost` and `127.0.0.1`; to reach it by the name or address of the machine, publish the port with `-p 8000:8000` and list them in JSON: `-e FASTMCP_HTTP_ALLOWED_HOSTS='["192.168.1.10"]'`. With a read-only file system (`--read-only`) the charts of `visualize` need a temporary directory: `--tmpfs /tmp`.
+The image accepts requests only to `localhost` and `127.0.0.1`; to reach it by the name or address of the machine, publish the port with `-p 8000:8000` - only in a network you trust or behind a proxy with authorization - and list them in JSON: `-e FASTMCP_HTTP_ALLOWED_HOSTS='["192.168.1.10"]'`. With a read-only file system (`--read-only`) the charts of `visualize` need a temporary directory: `--tmpfs /tmp`.
 
-The code of the server is under the MIT license, while the image also contains the frequency dictionary (CC BY 3.0), the CMU Pronouncing Dictionary of enTS (BSD 2-Clause) and the models of [enMorph](https://github.com/SergeyShk/enMorph) and [enSyntax](https://github.com/SergeyShk/enSyntax) (CC BY-SA 4.0).
+The code of the server is under the MIT license, while the image also contains the frequency dictionary (CC BY 3.0), the CMU Pronouncing Dictionary of enTS (BSD 2-Clause) and the dictionary and the model of [enMorph](https://github.com/SergeyShk/enMorph) and the model of [enSyntax](https://github.com/SergeyShk/enSyntax) (CC BY-SA 4.0).
 
 ## Settings
 

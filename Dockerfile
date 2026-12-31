@@ -19,7 +19,7 @@ FROM python:3.13-slim
 COPY --from=build /app/.venv /app/.venv
 COPY --from=build /opt/ents-mcp/data /opt/ents-mcp/data
 
-# The licenses of the server, enTS with its dictionaries and the models of enMorph and enSyntax
+# The licenses of the server, enTS with its dictionaries, the dictionary of enMorph and the models of enMorph and enSyntax
 LABEL io.modelcontextprotocol.server.name="io.github.SergeyShk/ents-mcp" \
       org.opencontainers.image.source="https://github.com/SergeyShk/enTS-mcp" \
       org.opencontainers.image.description="MCP server for enTS: statistics of English texts as tools for LLM agents" \

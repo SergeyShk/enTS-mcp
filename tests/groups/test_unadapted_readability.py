@@ -28,3 +28,10 @@ def test_unadapted_readability_group():
 def test_unadapted_readability_numbers_only():
     expected = ({}, [NO_WORDS_WARNING.format(group="unadapted_readability")])
     assert unadapted_readability_group(Analysis("123 456")) == expected
+
+
+def test_no_punctuation():
+    """A text without periods has no sentences to measure"""
+    warning = unadapted_readability_group(Analysis("cat dog " * 101))[1][-1]
+    assert warning.startswith("The sentences have more than 100 words on average")
+    assert set(warning.names) == set(UNADAPTED_NOTES)

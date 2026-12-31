@@ -21,11 +21,12 @@ DATASET_SCHEME = "ents://datasets/"
 FILE_SCHEME = "file://"
 PAGE_SCHEMES = ("http://", "https://")
 # One line from the root or the home directory to an extension
-FILE_PATH = re.compile(r"(?:~?/|file://|[A-Za-z]:\\)\S.*\.\w{2,5}")
+FILE_PATH = re.compile(r"(?:~?/|file://|[A-Za-z]:[\\/])\S.*\.\w{2,5}")
 # The files of a text with markup that are read as UTF-8
 MARKUP_FILES = {
     "an RTF": re.compile(r"\s*\{\\rtf"),
     "an HTML": re.compile(r"\s*(?:<\?xml[^>]*>\s*)?<(?:!doctype\s+html|html)\b", re.IGNORECASE),
+    "an FB2": re.compile(r"\s*(?:<\?xml[^>]*>\s*)?<FictionBook\b"),
 }
 LINK_PARAMETERS = {"Reference": "reference_path", "Corpus A": "a_paths", "Corpus B": "b_paths"}
 

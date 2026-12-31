@@ -68,6 +68,8 @@ HINT_NAMES = 30
 HINT_STOPWORDS = ("the", "and")
 # The smallest similarity of a misspelled word (Shakespear)
 CLOSE_WORD = 0.8
+# The smallest similarity of a whole name of several words (Marc Twane)
+CLOSE_NAME = 0.7
 # enTS looks for a part of the name, and us is a part of Australia
 COUNTRIES = dict.fromkeys(("us", "usa", "u.s.", "america"), "United States")
 WORD = re.compile(r"\w+")
@@ -293,7 +295,8 @@ def words_hint(name: str, field: Literal["author", "title"], query: str) -> str:
         The words of the query of MIN_HINT_WORD letters or more, except the and
         and, are compared with the words of the names regardless of case and
         accents, and if no name has any of them - the words closest to them in
-        spelling; the names are given up to HINT_NAMES in alphabetical order
+        spelling, if every word has one, or the name is compared as a whole; the
+        names are given up to HINT_NAMES in alphabetical order
 
     Arguments:
         name (str): Dataset
@@ -323,9 +326,17 @@ def words_hint(name: str, field: Literal["author", "title"], query: str) -> str:
     best, found = matched(words)
     if not best:
         known = sorted(set().union(*vocabulary.values()))
-        close = {item for word in words for item in get_close_matches(word, known, 1, CLOSE_WORD)}
+        close = [get_close_matches(word, known, 1, CLOSE_WORD) for word in words]
         hint = f"No {field} of the dataset {name} has a word of «{query}»"
-        return f"{hint}; close to it: {matched(close)[1]}" if close else hint
+        # An absent work has a word close to some other title too
+        found = ""
+        if close and all(close):
+            found = matched(set(chain.from_iterable(close)))[1]
+        elif len(words) > 1:
+            folded = {fold_diacritics(item): item for item in names}
+            whole = get_close_matches(fold_diacritics(query), folded, cutoff=CLOSE_NAME)
+            found = ", ".join(folded[item] for item in whole)
+        return f"{hint}; close to it: {found}" if found else hint
     if best == len(words):
         return f"{field.capitalize()}s of the dataset {name} with the words of «{query}»: {found}"
     return (

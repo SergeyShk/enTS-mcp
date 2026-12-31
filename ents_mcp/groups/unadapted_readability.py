@@ -1,4 +1,4 @@
-from ..analysis import NO_WORDS_WARNING, Analysis, GroupResult, stat
+from ..analysis import NO_WORDS_WARNING, Analysis, GroupResult, sentence_warnings, stat
 
 HARDER = "the higher the harder the text"
 # Language, readers and direction of the scale - by the enTS documentation of the formulas
@@ -51,5 +51,6 @@ def unadapted_readability_group(analysis: Analysis) -> GroupResult:
         for name, value in urs.get_stats().items()
     }, [
         "The formulas of unadapted_readability were made for German and Italian: they give no "
-        "English grade, the values compare English texts with each other"
+        "English grade, the values compare English texts with each other",
+        *sentence_warnings(urs.bs.n_words / urs.bs.n_sents, UNADAPTED_NOTES),
     ]

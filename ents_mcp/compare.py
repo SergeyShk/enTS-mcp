@@ -7,7 +7,13 @@ from pydantic import Field
 
 from .analysis import SIGNIFICANCE, clean, plural
 from .corpus import sentence_words
-from .data import FREQ_DICT_TITLE, freq_dict, missing_warning
+from .data import (
+    FREQ_DICT_TITLE,
+    damaged_warning,
+    freq_dict,
+    freq_dict_damaged,
+    missing_warning,
+)
 from .errors import ents_errors
 from .inputs import (
     PATH,
@@ -69,8 +75,9 @@ MIN_WINDOW = 100
 WINDOW_RATIO = 1.25
 # On fewer windows the test of enTS, a normal approximation with ties, finds differences of one kind of texts
 FEW_WINDOWS = 5
-# On fewer windows of 200 words the test often finds no difference of two authors: 1 time in 5 at 12, in 18 at 20
+# On less text the test often finds no difference of two authors: 1 time in 5 on 12 windows of 200 words, in 18 on 20
 ENOUGH_WINDOWS = 20
+ENOUGH_WORDS = ENOUGH_WINDOWS * 200
 LOST_SHARE = 0.1
 
 
@@ -157,6 +164,8 @@ def keyness(
                 missing_warning(FREQ_DICT_TITLE, "the keywords are not computed")
                 + "; the reference can also be another text (reference)"
             )
+        if freq_dict_damaged(source):
+            raise ToolError(damaged_warning(FREQ_DICT_TITLE, "the keywords are not computed"))
         # enTS reads the text in context itself, the response needs the number of words compared
         target = text
         n_words = dictionary_words(text)
@@ -452,14 +461,19 @@ def compare_texts(
     more = {None: "more texts", MIN_WINDOW: "more text"}.get(size, "more text or a smaller window")
     in_corpora = f"windows in A: {n_windows['a']}, in B: {n_windows['b']}"
     if not (table["p_holm"] < SIGNIFICANCE).any():
+        # With windows the words left out of them are not compared
+        n_words = min(n_windows.values()) * size if size else min(map(sum, sizes.values()))
+        # A smaller window adds windows, not words
+        if size and min(n_windows.values()) >= ENOUGH_WINDOWS:
+            more = "more text"
         warnings.append(
             f"No difference is significant after Holm's correction (p_holm < {SIGNIFICANCE}): "
             f"{in_corpora}. "
             + (
-                f"So few windows do not show that the corpora are alike: it needs {more}, and "
+                f"So little text does not show that the corpora are alike: it needs {more}, and "
                 "Cliff's delta is a rough estimate"
-                if min(n_windows.values()) < ENOUGH_WINDOWS
-                else "The windows are enough, and no difference of the corpora is found"
+                if min(n_windows.values()) < ENOUGH_WINDOWS or n_words < ENOUGH_WORDS
+                else "There is enough text, and no difference of the corpora is found"
             )
         )
     elif min(n_windows.values()) < FEW_WINDOWS:

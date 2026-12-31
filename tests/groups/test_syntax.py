@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from ents import SyntaxStats
 from ents.constants import SYNTAX_STATS_DESC
@@ -96,3 +98,15 @@ def test_syntax_undefined():
         "max_dependency_distance, p_adjacent_dependencies - the sentences of the text have no "
         "links between words"
     )
+
+
+def test_syntax_no_punctuation(seeds):
+    """Without punctuation the whole text is one sentence, and the statistics by its length grow with it"""
+    assert not any("100 words" in item for item in syntax_group(Analysis(seeds))[1])
+    stats, warnings = syntax_group(Analysis(" ".join(re.findall(r"\w+", seeds))))
+    assert warnings[0].startswith("The sentences have more than 100 words on average")
+    names = {"mean_dependency_distance", "tree_depth", "mean_t_unit_len"}
+    names |= {"words_before_root", "p_complex_sents", "syntax_similarity"}
+    names |= {name for name in stats if name.endswith("_per_sent")}
+    assert names < set(warnings[0].names) < set(stats)
+    assert not {"p_passive", "noun_verb_ratio", "max_of_chain_len"} & set(warnings[0].names)
