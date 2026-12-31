@@ -67,6 +67,19 @@ def dicts(data_dir):
     return data_dir / "dicts"
 
 
+@pytest.fixture
+def damaged_dict(data_dir):
+    """A truncated file of the frequency dictionary: a row without the last fields"""
+    from ents.datasets.freq_dict import FILENAME, NAME, VERSION
+
+    path = data_dir / "dicts" / f"{NAME}_v{VERSION}"
+    path.mkdir(parents=True)
+    path.joinpath(FILENAME).write_text(
+        "lemma\tpos\tipm\trange\tdispersion\tdocs\nthe\tDET\t60911.65\n", encoding="utf-8"
+    )
+    return data_dir / "dicts"
+
+
 AUSTEN = "Jane Austen"
 POE = "Edgar Allan Poe"
 # File, genre, author, title, year, country, text: the list of works of EnglishLiterature

@@ -1,14 +1,10 @@
 name: docs
 
+# The site describes the released package: it is deployed from a release, and by hand from the tag
+# or the branch of a release - a run on master puts the pages of the next version on the site
 on:
-  push:
-    branches:
-      - master
-    paths:
-      - "docs/**"
-      - "mkdocs.yml"
-      - "uv.lock"
-      - ".github/workflows/docs.yml"
+  release:
+    types: [published]
   workflow_dispatch:
 
 concurrency:

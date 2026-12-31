@@ -358,9 +358,13 @@ def test_author_hint(poetry, monkeypatch, author, hint):
             "No title of the dataset english_literature has all the words of «The Poetry & the "
             "Prose»; with some of them: Poetry",
         ),
+        (
+            {"title": "Austen Zarathustra"},
+            "No title of the dataset english_literature has a word of «Austen Zarathustra»",
+        ),
         ({"title": "The"}, "No title of the dataset english_literature has a word of «The»"),
     ],
-    ids=["misspelled", "title", "stopword"],
+    ids=["misspelled", "title", "absent", "stopword"],
 )
 def test_words_hint(literature, filters, hint):
     """An empty result names the closest authors and titles"""

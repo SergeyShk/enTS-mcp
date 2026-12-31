@@ -8,7 +8,13 @@ from ..analysis import (
     reason_warnings,
     stat,
 )
-from ..data import FREQ_DICT_TITLE, freq_dict, missing_warning
+from ..data import (
+    FREQ_DICT_TITLE,
+    damaged_warning,
+    freq_dict,
+    freq_dict_damaged,
+    missing_warning,
+)
 
 CONTENT_WORDS = "nouns, proper nouns, adjectives, verbs and adverbs"
 BAND_NOTE = (
@@ -92,10 +98,12 @@ def lexical_group(analysis: Analysis) -> GroupResult:
     from ents import LexicalStats
     from ents.exceptions import DatasetNotFoundError, SourceError
 
+    dictionary = freq_dict()
     try:
-        ls = LexicalStats(analysis.text, freq_dict=freq_dict())
+        ls = LexicalStats(analysis.text, freq_dict=dictionary)
     except SourceError:
         return {}, [NO_WORDS_WARNING.format(group="lexical")]
+    damaged = freq_dict_damaged(dictionary)
     stats: dict[str, Any] = {}
     missing = []
     for name, title in ls.stats_desc.items():
@@ -104,10 +112,16 @@ def lexical_group(analysis: Analysis) -> GroupResult:
         except DatasetNotFoundError:
             value = None
             missing.append(name)
+        except (ValueError, StopIteration, RuntimeError):
+            if not damaged:
+                raise
+            value = None
+            missing.append(name)
         stats[name] = stat(value, ": ".join(filter(None, (title, LEXICAL_NOTES.get(name)))))
     warnings = []
     if missing:
-        template = missing_warning(FREQ_DICT_TITLE, "the metrics {names} are not computed")
+        message = damaged_warning if damaged else missing_warning
+        template = message(FREQ_DICT_TITLE, "the metrics {names} are not computed")
         warnings.append(StatsWarning(template, missing))
     computed = {name: item for name, item in stats.items() if name not in missing}
     return stats, warnings + reason_warnings(computed, LEXICAL_REASONS)

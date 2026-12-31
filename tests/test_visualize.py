@@ -11,12 +11,11 @@ from ents import DiversityStats, VerseStats
 from ents.corpus import dispersion as ents_dispersion
 from ents.visualizers import sentence_lengths
 from fastmcp.exceptions import ToolError
-from matplotlib.figure import Figure
 from matplotlib.image import imread
 
 from ents_mcp.corpus import dispersion_warnings, sentence_words
 from ents_mcp.groups.diversity import DIVERSITY_STATS, length_warnings
-from ents_mcp.visualize import PLOTS, Chart, visualize
+from ents_mcp.visualize import PLOTS, Chart, chart_figure, visualize
 from tests.conftest import SONNET, TYGER
 
 
@@ -144,27 +143,34 @@ def test_rhythm_without_meter():
     assert warning.startswith("The meter is not determined: ")
 
 
-def axes(chart, text, words=()):
-    """Axes with the chart, laid out as in an image of 800x500"""
+def axes(chart, text, words=(), width=800, height=500):
+    """Axes with the chart, laid out as in a picture of the given size"""
     draw, _ = PLOTS[chart](text, words)
-    figure = Figure(figsize=(8, 5), dpi=100, layout="constrained")
-    ax = figure.subplots()
-    draw(ax)
+    figure = chart_figure(draw, width, height)
     figure.draw_without_rendering()
-    return ax
+    return figure.axes[0]
 
 
 def test_zipf_picture(seeds):
-    """The frequencies of all the words by rank with the fit, no word under the legend in a small image"""
+    """The frequencies of all the words by rank with the fit"""
     ax = axes("zipf", seeds)
     curve, fit = ax.get_lines()
     counts = sorted(Counter(DiversityStats(seeds).words).values(), reverse=True)
     assert list(curve.get_ydata()) == counts
     assert fit.get_label().startswith("Zipf-Mandelbrot")
-    ax.figure.set_size_inches(4, 3)
-    ax.figure.draw_without_rendering()
-    legend = ax.get_legend().get_window_extent()
-    assert not [item for item in ax.texts if item.get_window_extent().overlaps(legend)]
+
+
+@pytest.mark.parametrize("chart", ["zipf", "heaps", "sentence_lengths", "rhythm"])
+def test_legend(seeds, chart):
+    """In a small picture the whole legend is under the chart and does not narrow the axes"""
+    ax = axes(chart, seeds, width=400, height=300)
+    (legend,) = ax.figure.legends
+    extent = legend.get_window_extent()
+    assert ax.get_legend() is None
+    assert len(legend.get_texts()) == 2
+    assert not extent.overlaps(ax.get_tightbbox())
+    assert 0 <= extent.x0 < extent.x1 <= 400
+    assert ax.get_window_extent().width > 250
 
 
 def test_heaps_picture(seeds):

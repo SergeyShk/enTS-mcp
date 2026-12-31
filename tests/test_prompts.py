@@ -9,6 +9,7 @@ from ents_mcp.prompts import (
     COMPARE_SOURCE,
     FROM_CONVERSATION,
     LIKE_FILE,
+    QUOTES,
     READ_WARNINGS,
     SOURCE,
     TRUNCATED,
@@ -128,7 +129,7 @@ def test_compare_one_text(arguments, given, missing, truncated):
 def test_text_source(prompt, argument):
     """A path to a file or a link to a dataset in the argument goes to the tools in path"""
     message = prompt(f" {argument} ")
-    assert message.endswith(SOURCE.format(source=argument))
+    assert message.endswith(f"\n\n{SOURCE.format(source=argument)} {QUOTES}")
     assert "came incomplete" not in message
 
 
@@ -136,7 +137,7 @@ def test_text_source(prompt, argument):
 def test_quoted_source(quote):
     """The quotes around a path are not a part of it"""
     message = verse_review(f"{quote}~/letter.txt{quote}")
-    assert message.endswith(SOURCE.format(source="~/letter.txt"))
+    assert f"\n\n{SOURCE.format(source='~/letter.txt')} " in message
     message = compare_review(f"{quote}~/letter.txt{quote}", "The second text.")
     assert (
         COMPARE_SOURCE.format(label="A", source="~/letter.txt", paths=COMPARE_PATHS["A"])
@@ -150,11 +151,28 @@ def test_quoted_source(quote):
 )
 def test_like_file(argument):
     """The name of a file is not a text the client cut: the model looks for its path"""
-    assert readability_review(argument).endswith(LIKE_FILE.format(argument=argument))
+    note = LIKE_FILE.format(argument=argument)
+    assert readability_review(argument).endswith(note)
     message = compare_review(argument, "The second text.")
-    assert LIKE_FILE.format(argument=argument) in message
-    assert message.endswith("Text B:\n\nThe second text.")
-    assert "came incomplete" not in message
+    assert message.endswith(f"\n\nText A. {note}\n\nText B:\n\nThe second text.")
+
+
+@pytest.mark.parametrize("argument", ["Sir/Madam", "and/or", "a.m."])
+def test_slash_in_word(argument):
+    """The first word of a letter the client cut is not the name of a file"""
+    assert "came incomplete" in readability_review(argument)
+
+
+def test_compare_like_file():
+    """The name of a file for one text leaves the place of the other: the conversation"""
+    note = LIKE_FILE.format(argument="letter.txt")
+    for texts, label, other in ((("letter.txt", ""), "A", "B"), (("", "letter.txt"), "B", "A")):
+        conversation = COMPARE_ONE_FROM_CONVERSATION.format(label=other)
+        assert compare_review(*texts).endswith(f"Text {label}. {note}\n\n{conversation}")
+    message = compare_review("letter.txt", "The")
+    assert f"Text A. {note}\n\nThe argument of the prompt came incomplete (The)" in message
+    both = compare_review("a.txt", "b.txt")
+    assert "Text A. " in both and "Text B. " in both and "conversation" not in both
 
 
 @pytest.mark.parametrize("text", ["~ Chapter One ~", "~/letter.txt\nThe second line"])
@@ -167,7 +185,8 @@ def test_compare_sources():
     """The paths of the comparison go to a_paths and path, b_paths and reference_path"""
     message = compare_review("~/a.txt", "ents://datasets/eighteenth_century_poetry?author=Pope")
     assert message.endswith(
-        COMPARE_SOURCE.format(label="A", source="~/a.txt", paths=COMPARE_PATHS["A"])
+        f"\n\n{QUOTES}\n\n"
+        + COMPARE_SOURCE.format(label="A", source="~/a.txt", paths=COMPARE_PATHS["A"])
         + "\n\n"
         + COMPARE_SOURCE.format(
             label="B",
@@ -179,11 +198,13 @@ def test_compare_sources():
     assert message.endswith(
         "pass it in a_paths of compare_texts and path of keyness, not as a text.\n\nText B:\n\nThe second text."
     )
+    assert QUOTES in message
+    assert QUOTES not in compare_review("The first text.", "The second text.")
     message = compare_review('"text', "~/b.txt")
     assert message.endswith(
         TRUNCATED.format(
             arguments='"text', from_conversation=COMPARE_ONE_FROM_CONVERSATION.format(label="A")
         )
-        + "\n\n"
+        + f"\n\n{QUOTES}\n\n"
         + COMPARE_SOURCE.format(label="B", source="~/b.txt", paths=COMPARE_PATHS["B"])
     )

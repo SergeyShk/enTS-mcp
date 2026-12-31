@@ -1,7 +1,20 @@
+import re
 from collections import Counter
 from typing import Any
 
-from ..analysis import Analysis, GroupResult, reason_warnings, stat
+from ..analysis import (
+    Analysis,
+    GroupResult,
+    reason_warnings,
+    sentence_warnings,
+    stat,
+)
+
+# The statistics that grow with the length of a sentence
+SENTENCE_STATS = re.compile(
+    r"\w+_per_sent|(?:mean|std|max)_dependency_distance|\w*t_units?\w*|tree_depth"
+    r"|words_before_root|p_complex_sents"
+)
 
 L2SCA_CLAUSES = "clauses without the predicates sharing a subject and the infinitive clauses"
 # Notes to the descriptions of enTS where the name alone does not say how to read a statistic
@@ -177,4 +190,6 @@ def syntax_group(analysis: Analysis) -> GroupResult:
             interpretation=syntax.describe(name),
             details=details.get(name),
         )
-    return stats, reason_warnings(stats, SYNTAX_REASONS)
+    names = filter(SENTENCE_STATS.fullmatch, stats)
+    warnings = sentence_warnings(syntax.n_words / syntax.n_sents, names)
+    return stats, warnings + reason_warnings(stats, SYNTAX_REASONS)

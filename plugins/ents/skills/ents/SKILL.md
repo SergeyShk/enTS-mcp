@@ -42,7 +42,7 @@ The group `lexical` and `keyness` without a reference need the frequency diction
 - Request only the groups needed: every group is a key of the response, extra ones swell it.
 - In repeated calls of `analyze_text` with the same groups pass `descriptions: false`: the descriptions are known from the first response.
 - Pass `reader_grade` (1-12) when the user names the grade of the readers, and `norms_genre: informational` for an essay, a speech, a document or popular science: the features `level_*` compare the text with what the pupils of the stage read.
-- Leave the title and the name of the author out of a poem: they count as lines of verse.
+- Leave the title and the name of the author out of a poem, from a file too: pass its lines in `text`. They count as lines of verse.
 
 ## How to read the response
 

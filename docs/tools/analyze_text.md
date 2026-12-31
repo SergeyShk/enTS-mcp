@@ -242,6 +242,6 @@ With `per_text` the response has the keys `per_text` and `warnings`. In `per_tex
 | :---- | :--- | :---------- |
 | `stats` | `array[string]` | The requested statistics |
 | `rows` | `array[object]` | A row per text: the link `path`, the title `title` and the values by the keys «group.key», `null` where the group does not give the statistic; the rows are limited to about 40,000 characters, and a warning tells how many are shown |
-| `summary` | `object` | A summary of every statistic over all the texts: the number of texts `n` and for numbers the mean `mean`, the smallest `min` and the largest `max`, for strings (the meter) the frequencies of the values `counts`, for dictionaries (parts of speech, rhyme schemes) the summed frequencies `totals`, up to the 20 most frequent |
+| `summary` | `object` | A summary of every statistic over all the texts: `n` - how many texts have it, for numbers the mean `mean`, the smallest `min` and the largest `max`, for strings (the meter) the frequencies of the values `counts`, for dictionaries (parts of speech, rhyme schemes) the summed frequencies `totals`, up to the 20 most frequent |
 
 A warning that several texts have comes once with the number of the texts, and the differing numbers in it as a range («Sentences in the text: 1-3, fewer than 30... (texts: 30)»).

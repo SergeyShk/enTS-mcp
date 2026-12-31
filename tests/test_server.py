@@ -18,9 +18,11 @@ from ents_mcp.server import INSTRUCTIONS, mcp
 from ents_mcp.tools import analyze_text
 
 TEXT = "The dog eats meat. The girl plays in the park."
-TEXT_ARGUMENT = (
-    "Text in English; not given - the text from the previous messages of the conversation"
+SOURCE_ARGUMENT = (
+    "an absolute path to a file or a link ents://datasets/...; not given - the text from the "
+    "previous messages of the conversation"
 )
+TEXT_ARGUMENT = f"Text in English, {SOURCE_ARGUMENT}"
 
 pytestmark = pytest.mark.anyio
 
@@ -127,16 +129,8 @@ async def test_prompts():
         "officialese_review": [("text", TEXT_ARGUMENT)],
         "verse_review": [("text", TEXT_ARGUMENT)],
         "compare_review": [
-            (
-                "text_a",
-                "First text (A); not given - the text from the previous messages of the "
-                "conversation",
-            ),
-            (
-                "text_b",
-                "Second text (B); not given - the text from the previous messages of the "
-                "conversation",
-            ),
+            ("text_a", f"First text (A), {SOURCE_ARGUMENT}"),
+            ("text_b", f"Second text (B), {SOURCE_ARGUMENT}"),
         ],
     }
     assert not any(argument.required for item in prompts.values() for argument in item.arguments)

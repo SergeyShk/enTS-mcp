@@ -21,7 +21,11 @@ COMPARE_ONE_FROM_CONVERSATION = (
     "The text {label} is in the previous messages of the conversation: a pasted text or an "
     "attached file. If it is not there, ask the user to send it and call no tools."
 )
-SOURCE = "The text is in {source}: pass it to the tools in path, not in text."
+SOURCE = "The text is in {source}: the tools read it by path."
+QUOTES = (
+    "Take the quotations from the text itself: read the file or find the lines with kwic (window "
+    "up to 50), do not quote from memory."
+)
 COMPARE_SOURCE = "Text {label} is in {source}: pass it in {paths}, not as a text."
 COMPARE_PATHS = {
     "A": "a_paths of compare_texts and path of keyness",
@@ -40,7 +44,7 @@ LIKE_FILE = (
     "ask the user for it; pass a page as its text."
 )
 # notes.txt, ./notes, @notes.txt, https://example.org/a
-FILE_NAME = re.compile(r"\S*[/\\]\S*|\S+\.[A-Za-z]\w{1,4}")
+FILE_NAME = re.compile(r"(?:@|\.{1,2}[/\\]|https?://)\S+|\S+\.[A-Za-z]\w{1,4}")
 
 
 def is_text(argument: str) -> bool:
@@ -79,7 +83,7 @@ def unquoted(argument: str) -> str:
 
 def source(text: str) -> str:
     """
-    End of a prompt: the text passed or the instruction to take it from the conversation
+    End of a prompt: the text passed or the instruction where to take it
 
     Description:
         A path to a file or a link to a dataset means that the tools read the
@@ -98,7 +102,7 @@ def source(text: str) -> str:
         >>> source("The dog eats meat.")
         'Text:\\n\\nThe dog eats meat.'
         >>> source("ents://datasets/one_stop_english/12")
-        'The text is in ents://datasets/one_stop_english/12: pass it to the tools in path, not in text.'
+        'The text is in ents://datasets/one_stop_english/12: the tools read it by path. Take the ...'
         >>> source(" ") == FROM_CONVERSATION
         True
         >>> source('"The').startswith('The argument of the prompt came incomplete ("The)')
@@ -106,7 +110,7 @@ def source(text: str) -> str:
     """
     path = unquoted(text)
     if is_source(path):
-        return SOURCE.format(source=path)
+        return f"{SOURCE.format(source=path)} {QUOTES}"
     if is_text(text):
         return f"Text:\n\n{text}"
     if FILE_NAME.fullmatch(path):
@@ -119,7 +123,7 @@ def source(text: str) -> str:
 def readability_review(text: str = "") -> str:
     """Assess for which reader a text is written and suggest how to simplify it.
 
-    :param text: Text in English; not given - the text from the previous messages of the conversation
+    :param text: Text in English, an absolute path to a file or a link ents://datasets/...; not given - the text from the previous messages of the conversation
     """
     return f"""Assess the readability of the text.
 
@@ -135,7 +139,7 @@ def readability_review(text: str = "") -> str:
 def officialese_review(text: str = "") -> str:
     """Find officialese in a text and suggest plain English replacements.
 
-    :param text: Text in English; not given - the text from the previous messages of the conversation
+    :param text: Text in English, an absolute path to a file or a link ents://datasets/...; not given - the text from the previous messages of the conversation
     """
     return f"""Check the text for officialese, the administrative style.
 
@@ -152,11 +156,11 @@ def officialese_review(text: str = "") -> str:
 def verse_review(text: str = "") -> str:
     """Review a poem: meter, rhyme, line endings and sound patterns.
 
-    :param text: Text in English; not given - the text from the previous messages of the conversation
+    :param text: Text in English, an absolute path to a file or a link ents://datasets/...; not given - the text from the previous messages of the conversation
     """
     return f"""Review the poem.
 
-1. Call analyze_text with the groups verse and phon.
+1. Call analyze_text with the groups verse and phon. The title and the name of the author count as lines of verse: if the poem has them, pass its lines without them in text, and read a file for that yourself.
 2. {READ_WARNINGS}
 3. Name the meter and its feet (iambic, 5 feet - the iambic pentameter), assess the departures from it: the pyrrhics, strong places without a stress, and the inverted feet, missing and extra syllables; if the meter is not determined, suggest what verse it is (free verse, accentual verse, a poem too short to tell).
 4. Describe the rhyme by the schemes of the stanzas, the strophes and the form of the poem: perfect or imperfect (love - prove may have been a perfect rhyme for the poet: the sounds are those of today's American pronunciation); and the line endings: masculine, feminine, dactylic.
@@ -169,8 +173,8 @@ def verse_review(text: str = "") -> str:
 def compare_review(text_a: str = "", text_b: str = "") -> str:
     """Compare two texts by style and vocabulary.
 
-    :param text_a: First text (A); not given - the text from the previous messages of the conversation
-    :param text_b: Second text (B); not given - the text from the previous messages of the conversation
+    :param text_a: First text (A), an absolute path to a file or a link ents://datasets/...; not given - the text from the previous messages of the conversation
+    :param text_b: Second text (B), an absolute path to a file or a link ents://datasets/...; not given - the text from the previous messages of the conversation
     """
     arguments = {"A": text_a, "B": text_b}
     arguments = {
@@ -178,20 +182,30 @@ def compare_review(text_a: str = "", text_b: str = "") -> str:
         for label, text in arguments.items()
     }
     given = {label: text for label, text in arguments.items() if is_text(text) or is_source(text)}
-    cut = [
-        text.strip() for label, text in arguments.items() if text.strip() and label not in given
-    ]
-    files = [text for text in map(unquoted, cut) if FILE_NAME.fullmatch(text)]
-    if len(given) == 1:
-        missing = COMPARE_ONE_FROM_CONVERSATION.format(label="B" if "A" in given else "A")
-    else:
-        missing = "" if given else COMPARE_FROM_CONVERSATION
-    if files:
-        missing = " ".join(LIKE_FILE.format(argument=name) for name in files)
-    elif cut:
-        missing = TRUNCATED.format(arguments=", ".join(cut), from_conversation=missing)
+    files = {
+        label: name
+        for label, text in arguments.items()
+        if label not in given and FILE_NAME.fullmatch(name := unquoted(text))
+    }
+    rest = {
+        label: text.strip()
+        for label, text in arguments.items()
+        if label not in given and label not in files
+    }
+    notes = [f"Text {label}. {LIKE_FILE.format(argument=name)}" for label, name in files.items()]
+    if rest:
+        missing = (
+            COMPARE_FROM_CONVERSATION
+            if len(rest) == len(arguments)
+            else COMPARE_ONE_FROM_CONVERSATION.format(label=", ".join(rest))
+        )
+        if cut := ", ".join(filter(None, rest.values())):
+            missing = TRUNCATED.format(arguments=cut, from_conversation=missing)
+        notes.append(missing)
+    if any(map(is_source, given.values())):
+        notes.append(QUOTES)
     texts = "\n\n".join(
-        [missing] * bool(missing)
+        notes
         + [
             COMPARE_SOURCE.format(label=label, source=text.strip(), paths=COMPARE_PATHS[label])
             if is_source(text)

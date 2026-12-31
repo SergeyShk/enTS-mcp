@@ -260,20 +260,24 @@ def test_compare_texts_single_texts(seeds):
         "Corpus A has one text: the interval of the difference of the medians is undefined"
     )
     assert not_significant.startswith("No difference is significant after Holm's correction")
-    assert "windows in A: 2, in B: 2. So few windows do not show" in not_significant
+    assert "windows in A: 2, in B: 2. So little text does not show" in not_significant
     assert "it needs more text, and" in not_significant
 
 
 def test_compare_texts_equal(seeds):
-    """Without a difference 20 windows are enough to say so, on fewer the test misses many"""
-    result = compare_texts([seeds * 8], [seeds * 8], window=100)
-    assert result["n_windows"] == {"a": 21, "b": 21}
+    """Without a difference 20 windows of 4000 words are enough to say so, the texts shorter than one do not count"""
+    result = compare_texts([seeds * 16], [seeds * 16], window=200)
+    assert min(result["n_windows"].values()) >= 20
     assert {item["cliff_delta"] for item in result["features"]} == {0.0}
     assert result["warnings"][-1].endswith(
-        "in A: 21, in B: 21. The windows are enough, and no difference of the corpora is found"
+        "There is enough text, and no difference of the corpora is found"
     )
-    fewer = compare_texts([seeds * 7], [seeds * 8], window=100)["warnings"][-1]
-    assert "in A: 18, in B: 21. So few windows do not show that the corpora are alike" in fewer
+    few_words = compare_texts([seeds * 8, *[TYGER] * 60], [seeds * 16], window=100)
+    few_windows = compare_texts([seeds * 16], [seeds * 16], window=250)
+    assert few_words["n_windows"]["a"] >= 20 > few_windows["n_windows"]["a"]
+    for less in (few_words, few_windows):
+        expected = "So little text does not show that the corpora are alike"
+        assert any(expected in warning for warning in less["warnings"])
 
 
 @pytest.mark.parametrize(("n_windows", "expected"), [(4, 1), (5, 0)])
@@ -420,3 +424,8 @@ def test_compare_texts_limit(monkeypatch, seeds):
         match=rf"^Corpus B is longer than the server limit \(characters: {2 * len(seeds) + 1},",
     ):
         compare_texts([seeds, seeds], [seeds, seeds + "."])
+
+
+def test_keyness_damaged_dictionary(damaged_dict):
+    with pytest.raises(ToolError, match="is damaged: the keywords are not computed"):
+        keyness(CAT)

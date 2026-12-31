@@ -90,7 +90,7 @@ def analyze_text(
 
     The result has a key for every requested group: a statistic with its value "value", its share "share" or its interpretation by a scale "interpretation", if it has them, and its description "description" - what it computes; the markers of the administrative style (group style) and the phrasal verbs (group syntax) also have the number of occurrences "count" and what is found "found". The value null means the statistic is undefined on this text. The key "warnings" lists the reasons why the values may be unstable or make no sense for this text: a short text, a text not in English, a dictionary not downloaded (then the warning names the command that downloads it). Read the warnings before drawing conclusions.
 
-    With per_text the response is "per_text" instead of the groups: "rows" - for every text the link "path", the title "title" and the values by the keys «group.key» (null where a text has none), "summary" - over all the texts: the number "n", "mean", "min" and "max" of numbers, "counts" of strings, "totals" of dictionaries.
+    With per_text the response is "per_text" instead of the groups: "rows" - for every text the link "path", the title "title" and the values by the keys «group.key» (null where a text has none), "summary" - over all the texts: "n" - how many texts have the value, "mean", "min" and "max" of numbers, "counts" of strings, "totals" of dictionaries.
 
     Statistic groups:
     - basic: sentences, words, syllables, letters and punctuation marks; unique, long (7 or more letters), complex (3 or more syllables) and monosyllabic words with their shares.
