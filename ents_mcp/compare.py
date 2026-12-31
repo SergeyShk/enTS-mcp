@@ -464,7 +464,7 @@ def compare_texts(
         # With windows the words left out of them are not compared
         n_words = min(n_windows.values()) * size if size else min(map(sum, sizes.values()))
         # A smaller window adds windows, not words
-        if size and n_words < ENOUGH_WORDS:
+        if size and min(n_windows.values()) >= ENOUGH_WINDOWS:
             more = "more text"
         warnings.append(
             f"No difference is significant after Holm's correction (p_holm < {SIGNIFICANCE}): "

@@ -272,13 +272,14 @@ def test_compare_texts_equal(seeds):
     assert result["warnings"][-1].endswith(
         "There is enough text, and no difference of the corpora is found"
     )
-    few_words = compare_texts([seeds * 8, *[TYGER] * 60], [seeds * 16], window=100)
+    few_words = compare_texts([seeds * 12, *[TYGER] * 90], [seeds * 16], window=150)
     few_windows = compare_texts([seeds * 16], [seeds * 16], window=250)
     assert few_words["n_windows"]["a"] >= 20 > few_windows["n_windows"]["a"]
     whole = compare_texts([TYGER] * 25, [TYGER] * 25, whole_texts=True)
     for less, needed in (
         (few_words, "more text"),
         (few_windows, "more text or a smaller window"),
+        (compare_texts([seeds * 8], [seeds * 8]), "more text or a smaller window"),
         (whole, "more texts"),
     ):
         expected = (

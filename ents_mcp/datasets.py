@@ -295,8 +295,8 @@ def words_hint(name: str, field: Literal["author", "title"], query: str) -> str:
         The words of the query of MIN_HINT_WORD letters or more, except the and
         and, are compared with the words of the names regardless of case and
         accents, and if no name has any of them - the words closest to them in
-        spelling, if every word has one; the names are given up to HINT_NAMES in
-        alphabetical order
+        spelling, if every word has one, or the name is compared as a whole; the
+        names are given up to HINT_NAMES in alphabetical order
 
     Arguments:
         name (str): Dataset
