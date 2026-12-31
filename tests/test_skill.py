@@ -9,6 +9,7 @@ import yaml
 from fastmcp import Client
 
 from ents_mcp.groups import GROUPS
+from ents_mcp.prompts import compare_review
 from ents_mcp.server import mcp
 
 ROOT = Path(__file__).parents[1]
@@ -86,3 +87,9 @@ def test_install_commands():
     for command in ("claude mcp add ents -- uvx ents-mcp", "uvx ents-mcp download"):
         assert command in TEXT
         assert command in readme
+
+
+async def test_compare_step():
+    """The last step of the comparison in the skill is the same as in the prompt"""
+    (step,) = re.findall(r"^4\. .*`p_holm`.*$", TEXT, re.MULTILINE)
+    assert step.replace("`", "") in compare_review()
