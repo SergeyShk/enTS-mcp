@@ -1113,7 +1113,7 @@ wheels = [
 
 [[package]]
 name = "ents-mcp"
-version = "0.2.0.dev3"
+version = "0.2.0.dev4"
 source = { editable = "." }
 dependencies = [
     { name = "caio" },
