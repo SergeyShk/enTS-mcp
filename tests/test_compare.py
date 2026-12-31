@@ -1,4 +1,3 @@
-import re
 from pathlib import Path
 from typing import get_args
 
@@ -20,7 +19,6 @@ from ents_mcp.compare import (
     compare_texts,
     dictionary_words,
     keyness,
-    smaller_window,
 )
 from ents_mcp.corpus import sentence_words
 from tests.conftest import CAT, TYGER
@@ -339,7 +337,7 @@ def test_compare_texts_min_window(seeds):
 def test_compare_texts_auto_window(seeds):
     """The window by the shortest text: it has 266 words and splits into two windows of 133"""
     result = compare_texts([seeds], [POEM])
-    assert result["window"] == auto_window(266) == 133
+    assert result["window"] == auto_window({"A": [266], "B": [266]}) == 133
     assert result["n_windows"] == {"a": 2, "b": 2}
 
 
@@ -351,35 +349,72 @@ def test_compare_texts_whole(seeds):
 
 
 @pytest.mark.parametrize(
-    ("sizes", "size", "window"),
-    [({"A": [600] * 4, "B": [5000]}, 300, 200), ({"A": [1000], "B": [5000]}, 500, 100)],
+    ("a", "b", "window"),
+    [
+        ([950], [950], 105),
+        ([1000], [1000], 100),
+        ([4000], [4000], 400),
+        ([9500], [9500], 950),
+        ([20_000], [20_000], 1000),
+        ([600] * 4, [5000], 200),
+        ([1500] * 10, [1500] * 10, 750),
+        ([300], [5000], 100),
+        ([600, 0, *[1000] * 20], [1000] * 20, 300),
+    ],
 )
-def test_smaller_window(sizes, size, window):
-    """10 windows in each corpus, the rests of the texts do not add up; the smallest window is 100 words"""
-    assert smaller_window(sizes, size) == window
+def test_auto_window(a, b, window):
+    """The default window gives 10 windows; the rests of the texts do not add up, and with few words they are not lost"""
+    assert auto_window({"A": a, "B": b}) == auto_window({"A": b, "B": a}) == window
 
 
-def advised(result):
-    return [int(size) for item in result["warnings"] for size in re.findall(r"window=(\d+)", item)]
+@pytest.fixture
+def comparison(seeds, monkeypatch):
+    """The comparison without the features: a table of one difference with the given p_holm"""
+
+    def compare(a, b, p_holm=1.0, **kwargs):
+        row = dict.fromkeys(COMPARISON_FIELDS.values(), 1.0) | {"p_holm": p_holm}
+        counts = {"n_texts_A": len(a), "n_texts_B": len(b)}
+        table = pd.DataFrame(row | counts, index=["feature"])
+        monkeypatch.setattr(ents.corpus, "compare_corpora", lambda *args, **kwargs: table)
+        return compare_texts([seeds * n for n in a], [seeds * n for n in b], **kwargs)
+
+    return compare
 
 
 @pytest.mark.parametrize("p_holm", [0.01, 1.0])
-def test_compare_texts_second_call(seeds, monkeypatch, p_holm):
-    """With few windows the response names a window, significant or not, and the second call with it suggests nothing"""
-    row = dict.fromkeys(COMPARISON_FIELDS.values(), 1.0) | {"p_holm": p_holm}
-    table = pd.DataFrame(row | {"n_texts_A": 1, "n_texts_B": 1}, index=["feature"])
-    monkeypatch.setattr(ents.corpus, "compare_corpora", lambda *args, **kwargs: table)
-    a, b = [seeds * 8], [seeds * 50]
-    first = compare_texts(a, b)
-    assert first["n_windows"]["a"] < 10 < first["n_windows"]["b"]
-    (window,) = advised(first)
-    second = compare_texts(a, b, window=window)
-    assert second["n_windows"]["a"] == 10
-    assert not advised(second)
-    few = compare_texts([seeds * 16], [seeds * 16], window=500)
-    assert 5 <= few["n_windows"]["a"] < 10
-    assert advised(few)
-    assert not advised(compare_texts([seeds], [seeds]))
+def test_compare_texts_few_windows_given(comparison, p_holm):
+    """With too few windows of a given size the response names the default one, significant or not"""
+    default = comparison([8], [8], p_holm)
+    assert default["n_windows"] == {"a": 10, "b": 10}
+    assert not any("Too few windows" in item for item in default["warnings"])
+    given = comparison([8], [8], p_holm, window=300)
+    assert 5 <= given["n_windows"]["a"] < 10
+    assert any("Too few windows" in item for item in given["warnings"])
+    window = default["window"]
+    assert any(f"the default window, {window} words," in item for item in given["warnings"])
+    enough = comparison([16], [16], p_holm, window=300)
+    assert not any("Too few windows" in item for item in enough["warnings"])
+    for a, b, window in ((1, 1, 100), (1, 1, None), (2, 16, 200)):
+        short = comparison([a], [b], p_holm, window=window)
+        assert not any("Too few windows" in item for item in short["warnings"])
+    longer = comparison([8], [50], p_holm, window=300)
+    assert any("Too few windows" in item for item in longer["warnings"])
+
+
+def test_compare_texts_lengths(comparison):
+    """The response warns about a text twice as long as the other only with significant differences"""
+    for a, b, passage in (
+        (8, 16, "take a passage of text B"),
+        (16, 8, "take a passage of text A"),
+    ):
+        (warning,) = [w for w in comparison([a], [b], 0.01)["warnings"] if "much longer" in w]
+        assert warning.endswith(passage)
+        assert not any("much longer" in w for w in comparison([a], [b], 1.0)["warnings"])
+    # 2 and 4 windows, but only one and a half times as many words
+    given = comparison([10], [15], 0.01, window=900)
+    assert given["n_windows"] == {"a": 2, "b": 4}
+    for result in (given, comparison([8], [8, 8], 0.01)):
+        assert not any("much longer" in w for w in result["warnings"])
 
 
 def test_compare_texts_paths(tmp_path, seeds):

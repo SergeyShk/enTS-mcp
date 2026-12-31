@@ -81,6 +81,9 @@ ENOUGH_WORDS = ENOUGH_WINDOWS * 200
 LOST_SHARE = 0.1
 # With fewer than 8 in both corpora nothing is significant; the more windows, the more often passages of one text differ
 TEST_WINDOWS = 10
+TEST_WORDS = TEST_WINDOWS * MIN_WINDOW
+# With such lengths passages of one text differ significantly 2-3 times as often as with equal ones
+LENGTH_RATIO = 2
 
 
 def keyness(
@@ -253,22 +256,32 @@ def dictionary_words(text: str) -> int:
     )
 
 
-def auto_window(shortest: int) -> int:
+def auto_window(sizes: dict[str, list[int]]) -> int:
     """
-    Size of a window by the shortest text
+    Size of a window by the length of the texts
 
     Arguments:
-        shortest (int): Number of words of the shortest text with words
+        sizes (dict[str, list[int]]): Corpus - the number of words of every text
 
     Returns:
-        int: At most 1000 words and such that the text splits into two windows at
-            least, but at least 100
+        int: At most 1000 words and such that each corpus has 10 windows at least and the
+            shortest text splits into two at least; with too few words for 10 windows - as many
+            windows as the smallest one of 100 words gives
 
     Example:
-        >>> [auto_window(words) for words in (150, 228, 1500, 2400, 100_000)]
-        [100, 114, 750, 800, 1000]
+        >>> [auto_window({"A": [words], "B": [words]}) for words in (228, 950, 1500, 100_000)]
+        [114, 105, 150, 1000]
+        >>> auto_window({"A": [600] * 4, "B": [5000]})
+        200
     """
-    return max(MIN_WINDOW, shortest // max(2, ceil(shortest / AUTO_WINDOW)))
+    shortest = min(n for counts in sizes.values() for n in counts if n)
+
+    def windows(size: int) -> list[int]:
+        return [min(TEST_WINDOWS, sum(n // size for n in counts)) for counts in sizes.values()]
+
+    limit = shortest // max(2, ceil(shortest / AUTO_WINDOW))
+    sizes_down = range(limit, MIN_WINDOW, -1)
+    return next((size for size in sizes_down if windows(size) == windows(MIN_WINDOW)), MIN_WINDOW)
 
 
 def coverage_warnings(
@@ -335,29 +348,6 @@ def coverage_warnings(
     return warnings
 
 
-def smaller_window(sizes: dict[str, list[int]], size: int) -> int | None:
-    """
-    Largest window below the given one with enough windows for the test in each corpus
-
-    Arguments:
-        sizes (dict[str, list[int]]): Corpus - the number of words of every text
-        size (int): Size of a window in words
-
-    Returns:
-        int|None: Size of a window; None - there are too few windows even with the smallest one
-
-    Example:
-        >>> smaller_window({"A": [1743], "B": [900, 1500]}, 871)
-        174
-        >>> smaller_window({"A": [900], "B": [5000]}, 450) is None
-        True
-    """
-    for window in range(size - 1, MIN_WINDOW - 1, -1):
-        if all(sum(n // window for n in counts) >= TEST_WINDOWS for counts in sizes.values()):
-            return window
-    return None
-
-
 def compare_texts(
     a: Annotated[
         tuple[str, ...],
@@ -388,11 +378,11 @@ def compare_texts(
     window: Annotated[
         int | None,
         Field(
-            description="Size of a window in words; not set - at most 1000 and such that the "
-            "shortest text splits into two windows at least, but at least 100. Two texts suit "
-            "about 10 windows in each: with fewer than 8 in both nothing is significant, and the more "
-            "windows there are, the more often passages of one text differ too; from a much longer "
-            "text take a passage as long as the shorter one",
+            description="Size of a window in words; not set - at most 1000 and such that each "
+            "corpus has 10 windows at least and the shortest text splits into two at least, but at "
+            "least 100. With fewer than 8 windows in both corpora nothing is significant, and the "
+            "more windows there are, the more often passages of one text differ too: from "
+            "a much longer text take a passage as long as the shorter one",
             ge=MIN_WINDOW,
             le=10_000,
         ),
@@ -413,7 +403,7 @@ def compare_texts(
 
     Features by prefix: basic_ - shares of long, complex, simple, mono- and polysyllabic words, of letters, spaces and marks, letters and syllables per word; readability_ - the readability formulas, the shares of unfamiliar words and the consensus grade; diversity_ - measures of lexical diversity; morph_ - shares of the parts of speech and of the features of one value among all the words (morph_pos_NOUN, morph_polarity_Neg), of the values of the other features among the words that carry them (morph_tense_Past), of the modal verbs, passive participles, forms of be, contracted forms (morph_p_contracted) and adverbs in -ly; sents_ - the mean length of a sentence in words, its standard deviation, coefficient of variation and the autocorrelation of adjacent lengths; punct_ - the marks by type per 1000 words; cohesion_ - the cohesion statistics: repetitions between sentences, pronouns, givenness, repetition of tense and aspect, connectors per 1000 words; syntax_ - the statistics of the group syntax: dependency lengths, tree shape, clauses and the indices of L2SCA, chains, noun strings, participial and gerund clauses, the passive, phrasal verbs, word order, similarity of adjacent sentences.
 
-    The result has "window" - the size of a window (null - the whole texts), "n_windows" and "n_texts" - the number of windows and texts in A and B, and "features" - the features by decreasing absolute Cliff's delta, the significant (p_holm < 0.05) first, with equal delta by the relative difference of the medians: the means over the windows "mean_a" and "mean_b", the difference of the medians A - B "median_diff" with its 95% bootstrap interval "ci_low" - "ci_high", Cliff's delta "cliff_delta" (from -1 to 1: the share of the pairs of windows where A is greater minus the share where it is smaller; in absolute value from 0.147 - a small, from 0.33 - a medium, from 0.474 - a large effect, Romano et al. 2006) and the p-value of the Mann-Whitney U test with Holm's correction for the number of features "p_holm". The windows of one text are not independent: p_holm takes them as independent and is too small when a corpus has few texts, while the bootstrap interval takes whole texts and is undefined with one text in a corpus. The key "warnings" lists the warnings: a corpus not in English, texts of the corpora of different length with whole_texts, texts or their rests left out of the comparison, one text in a corpus, too few windows, no significant difference.
+    The result has "window" - the size of a window (null - the whole texts), "n_windows" and "n_texts" - the number of windows and texts in A and B, and "features" - the features by decreasing absolute Cliff's delta, the significant (p_holm < 0.05) first, with equal delta by the relative difference of the medians: the means over the windows "mean_a" and "mean_b", the difference of the medians A - B "median_diff" with its 95% bootstrap interval "ci_low" - "ci_high", Cliff's delta "cliff_delta" (from -1 to 1: the share of the pairs of windows where A is greater minus the share where it is smaller; in absolute value from 0.147 - a small, from 0.33 - a medium, from 0.474 - a large effect, Romano et al. 2006) and the p-value of the Mann-Whitney U test with Holm's correction for the number of features "p_holm". The windows of one text are not independent: p_holm takes them as independent and is too small when a corpus has few texts, while the bootstrap interval takes whole texts and is undefined with one text in a corpus. The key "warnings" lists the warnings: a corpus not in English, texts of the corpora of different length with whole_texts, texts or their rests left out of the comparison, one text in a corpus, a text much longer than the other, too few windows, no significant difference.
     """
     load_corpus("compare")
     from ents.corpus import compare_corpora, split_windows
@@ -446,7 +436,7 @@ def compare_texts(
     elif window is not None:
         size = window
     else:
-        size = auto_window(min(count for counts in sizes.values() for count in counts if count))
+        size = auto_window(sizes)
     with ents_errors():
         windows = {
             label: [split_windows(text, window=size) for text in corpus]
@@ -486,9 +476,23 @@ def compare_texts(
                 "medians is undefined, and p_holm takes the windows of one text as independent "
                 "and is too small; the differences may be features of the text, not of the corpus"
             )
+    significant = (table["p_holm"] < SIGNIFICANCE).any()
+    lengths = {label: sum(counts) for label, counts in sizes.items()}
+    short, long = sorted(lengths, key=lengths.__getitem__)
+    if (
+        size
+        and significant
+        and max(n_texts.values()) == 1
+        and lengths[long] >= LENGTH_RATIO * lengths[short]
+    ):
+        warnings.append(
+            f"Text {long} is much longer than text {short}: with such lengths even passages of one "
+            "text often differ significantly; it is more reliable to compare texts of about the "
+            f"same length, from {TEST_WORDS} words: take a passage of text {long}"
+        )
     more = "more text" if size else "more texts"
     in_corpora = f"windows in A: {n_windows['a']}, in B: {n_windows['b']}"
-    if not (table["p_holm"] < SIGNIFICANCE).any():
+    if not significant:
         # With windows the words left out of them are not compared
         n_words = min(n_windows.values()) * size if size else min(map(sum, sizes.values()))
         warnings.append(
@@ -507,10 +511,15 @@ def compare_texts(
             "corpus p_holm is too small, and a feature that differs by chance may come as "
             f"significant. It needs {more}"
         )
-    if size and min(n_windows.values()) < TEST_WINDOWS and (less := smaller_window(sizes, size)):
+    if (
+        size
+        and min(n_windows.values()) < TEST_WINDOWS
+        and lengths[short] >= TEST_WORDS
+        and (default := auto_window(sizes)) < size
+    ):
         warnings.append(
-            f"Too few windows for the test: call again with window={less}, the largest with at "
-            f"least {TEST_WINDOWS} windows in each corpus"
+            f"Too few windows for the test: the default window, {plural(default, 'word')}, suits "
+            "these texts better"
         )
     scale = table[["mean_A", "mean_B"]].abs().max(axis=1)
     # The order of enTS - the significant first, by absolute delta within; with equal delta - medians
