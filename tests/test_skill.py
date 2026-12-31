@@ -90,6 +90,8 @@ def test_install_commands():
 
 
 async def test_compare_step():
-    """The last step of the comparison in the skill is the same as in the prompt"""
+    """The passage of a longer text and the last step of the comparison are the same in the skill and the prompt"""
     (step,) = re.findall(r"^4\. .*`p_holm`.*$", TEXT, re.MULTILINE)
-    assert step.replace("`", "") in compare_review()
+    (passage,) = re.findall(r"If one text is at least twice.*?\.(?= )", TEXT)
+    for part in (passage, step):
+        assert part.replace("`", "") in compare_review()
