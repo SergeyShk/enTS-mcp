@@ -359,12 +359,17 @@ def test_author_hint(poetry, monkeypatch, author, hint):
             "Prose»; with some of them: Poetry",
         ),
         (
-            {"title": "Austen Zarathustra"},
-            "No title of the dataset english_literature has a word of «Austen Zarathustra»",
+            {"title": "Poetri Zarathustra"},
+            "No title of the dataset english_literature has a word of «Poetri Zarathustra»",
         ),
         ({"title": "The"}, "No title of the dataset english_literature has a word of «The»"),
+        (
+            {"author": "Jhan Austin"},
+            "No author of the dataset english_literature has a word of «Jhan Austin»; close to "
+            "it: Jane Austen",
+        ),
     ],
-    ids=["misspelled", "title", "absent", "stopword"],
+    ids=["misspelled", "title", "absent", "stopword", "short word"],
 )
 def test_words_hint(literature, filters, hint):
     """An empty result names the closest authors and titles"""

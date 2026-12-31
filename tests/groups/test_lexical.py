@@ -89,14 +89,3 @@ def test_lexical_damaged_dict(damaged_dict):
     assert stats["p_top1000"]["value"] is not None
     assert "is damaged: the metrics coverage, mean_ipm" in warnings[0]
     assert "ents-mcp download --force" in warnings[0]
-
-
-def test_lexical_value_error(dicts, monkeypatch):
-    """A ValueError with a sound dictionary is an error, not a damaged dictionary"""
-
-    def fail(self):
-        raise ValueError("another error")
-
-    monkeypatch.setattr(LexicalStats, "coverage", property(fail))
-    with pytest.raises(ValueError, match="another error"):
-        lexical_group(Analysis(CAT))

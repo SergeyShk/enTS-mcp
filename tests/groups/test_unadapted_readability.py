@@ -34,3 +34,4 @@ def test_no_punctuation():
     """A text without periods has no sentences to measure"""
     warning = unadapted_readability_group(Analysis("cat dog " * 101))[1][-1]
     assert warning.startswith("The sentences have more than 100 words on average")
+    assert set(warning.names) == set(UNADAPTED_NOTES)

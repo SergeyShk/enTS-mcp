@@ -147,17 +147,24 @@ def test_quoted_source(quote):
 
 @pytest.mark.parametrize(
     "argument",
-    ["notes.txt", "./notes", "@notes.txt", "letters\\notes.md", "https://example.org/a"],
+    [
+        "notes.txt",
+        "./notes",
+        "@letters/notes",
+        "letters\\notes.md",
+        "https://example.org/a",
+        "en.wikipedia.org/wiki/Cat",
+    ],
 )
 def test_like_file(argument):
     """The name of a file is not a text the client cut: the model looks for its path"""
     note = LIKE_FILE.format(argument=argument)
-    assert readability_review(argument).endswith(note)
+    assert readability_review(argument).endswith(f"{note} {QUOTES}")
     message = compare_review(argument, "The second text.")
-    assert message.endswith(f"\n\nText A. {note}\n\nText B:\n\nThe second text.")
+    assert message.endswith(f"\n\nText A. {note}\n\n{QUOTES}\n\nText B:\n\nThe second text.")
 
 
-@pytest.mark.parametrize("argument", ["Sir/Madam", "and/or", "a.m."])
+@pytest.mark.parametrize("argument", ["Sir/Madam", "and/or", "a.m.", "@john"])
 def test_slash_in_word(argument):
     """The first word of a letter the client cut is not the name of a file"""
     assert "came incomplete" in readability_review(argument)
@@ -168,7 +175,8 @@ def test_compare_like_file():
     note = LIKE_FILE.format(argument="letter.txt")
     for texts, label, other in ((("letter.txt", ""), "A", "B"), (("", "letter.txt"), "B", "A")):
         conversation = COMPARE_ONE_FROM_CONVERSATION.format(label=other)
-        assert compare_review(*texts).endswith(f"Text {label}. {note}\n\n{conversation}")
+        end = f"Text {label}. {note}\n\n{conversation}\n\n{QUOTES}"
+        assert compare_review(*texts).endswith(end)
     message = compare_review("letter.txt", "The")
     assert f"Text A. {note}\n\nThe argument of the prompt came incomplete (The)" in message
     both = compare_review("a.txt", "b.txt")

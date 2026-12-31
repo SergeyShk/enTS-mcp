@@ -13,7 +13,7 @@ from ..analysis import (
 # The statistics that grow with the length of a sentence
 SENTENCE_STATS = re.compile(
     r"\w+_per_sent|(?:mean|std|max)_dependency_distance|\w*t_units?\w*|tree_depth"
-    r"|words_before_root|p_complex_sents"
+    r"|words_before_root|p_complex_sents|syntax_similarity"
 )
 
 L2SCA_CLAUSES = "clauses without the predicates sharing a subject and the infinitive clauses"

@@ -275,8 +275,15 @@ def test_compare_texts_equal(seeds):
     few_words = compare_texts([seeds * 8, *[TYGER] * 60], [seeds * 16], window=100)
     few_windows = compare_texts([seeds * 16], [seeds * 16], window=250)
     assert few_words["n_windows"]["a"] >= 20 > few_windows["n_windows"]["a"]
-    for less in (few_words, few_windows):
-        expected = "So little text does not show that the corpora are alike"
+    whole = compare_texts([TYGER] * 25, [TYGER] * 25, whole_texts=True)
+    for less, needed in (
+        (few_words, "more text"),
+        (few_windows, "more text or a smaller window"),
+        (whole, "more texts"),
+    ):
+        expected = (
+            f"So little text does not show that the corpora are alike: it needs {needed}, and"
+        )
         assert any(expected in warning for warning in less["warnings"])
 
 

@@ -67,16 +67,24 @@ def dicts(data_dir):
     return data_dir / "dicts"
 
 
-@pytest.fixture
-def damaged_dict(data_dir):
-    """A truncated file of the frequency dictionary: a row without the last fields"""
+FREQ_HEADER = "lemma\tpos\tipm\trange\tdispersion\tdocs\n"
+
+
+@pytest.fixture(
+    params=[
+        "",
+        f"{FREQ_HEADER}the\tDET\t60911.65\t40\t99\t9034",
+        f"{FREQ_HEADER}the\tDET{chr(0) * 200_000}",
+    ],
+    ids=["empty", "cut row", "zero bytes"],
+)
+def damaged_dict(data_dir, request):
+    """A damaged file of the frequency dictionary"""
     from ents.datasets.freq_dict import FILENAME, NAME, VERSION
 
     path = data_dir / "dicts" / f"{NAME}_v{VERSION}"
     path.mkdir(parents=True)
-    path.joinpath(FILENAME).write_text(
-        "lemma\tpos\tipm\trange\tdispersion\tdocs\nthe\tDET\t60911.65\n", encoding="utf-8"
-    )
+    path.joinpath(FILENAME).write_text(request.param, encoding="utf-8")
     return data_dir / "dicts"
 
 

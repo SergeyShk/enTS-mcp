@@ -8,7 +8,7 @@ Resources are reference data that a client can attach to a conversation. All of 
 | :-- | :------- |
 | `ents://scales/readability` | School stage and reader age of the United States for the grade formulas and the consensus grade, the bands of the Flesch reading ease with the grade the consensus takes from them, the bands of Dale-Chall, LIX and RIX, the norms of the school stages for fiction and informational texts |
 | `ents://scales/style` | Norms of plain English: the mean sentence length and the share of the passive |
-| `ents://data` | The data directory and whether the frequency dictionary is downloaded |
+| `ents://data` | The data directory and whether the frequency dictionary is downloaded and not damaged |
 | `ents://datasets` | The text datasets of enTS: what they contain, the [`find_texts`](tools/find_texts.md) filters and whether they are downloaded |
 
 In Claude Code a resource is attached by a mention, for example `@ents:ents://scales/readability`.
@@ -32,7 +32,7 @@ The arguments are optional: without them a prompt takes the text from the earlie
 
 For a comparison paste both texts, text A first.
 
-A text in a file or in a dataset is named by an absolute path or a [link](tools/find_texts.md) `ents://datasets/...`. The model passes it to the tools in `path`, and the text does not go through the conversation:
+A text in a file or in a dataset is named by an absolute path or a [link](tools/find_texts.md) `ents://datasets/...`. The model passes it to the tools in `path` and opens the file itself for the quotations:
 
 ```text
 /mcp__ents__readability_review ~/letters/letter.txt
