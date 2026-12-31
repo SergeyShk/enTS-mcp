@@ -359,6 +359,7 @@ def test_compare_texts_whole(seeds):
         ([600] * 4, [5000], 200),
         ([1500] * 10, [1500] * 10, 750),
         ([300], [5000], 100),
+        ([600, 0, *[1000] * 20], [1000] * 20, 300),
     ],
 )
 def test_auto_window(a, b, window):
@@ -393,22 +394,27 @@ def test_compare_texts_few_windows_given(comparison, p_holm):
     assert any(f"the default window, {window} words," in item for item in given["warnings"])
     enough = comparison([16], [16], p_holm, window=300)
     assert not any("Too few windows" in item for item in enough["warnings"])
-    small = comparison([1], [1], p_holm, window=100)
-    assert not any("Too few windows" in item for item in small["warnings"])
+    for a, b, window in ((1, 1, 100), (1, 1, None), (2, 2, 200)):
+        short = comparison([a], [b], p_holm, window=window)
+        assert not any("Too few windows" in item for item in short["warnings"])
+    longer = comparison([8], [50], p_holm, window=300)
+    assert any("Too few windows" in item for item in longer["warnings"])
 
 
 def test_compare_texts_lengths(comparison):
-    """The response warns about a text much longer than the other and advises a passage of it"""
+    """The response warns about a text twice as long as the other only with significant differences"""
     for a, b, passage in (
-        ([8], [16], "a passage of B of about"),
-        ([16], [8], "a passage of A of about"),
+        (8, 16, "take a passage of text B"),
+        (16, 8, "take a passage of text A"),
     ):
-        result = comparison(a, b)
-        words = min(result["n_windows"].values()) * result["window"]
-        (warning,) = [item for item in result["warnings"] if "much longer" in item]
-        assert f"{passage} {words}" in warning
-    for a, b in (([8], [12]), ([8], [8, 8])):
-        assert not any("much longer" in item for item in comparison(a, b)["warnings"])
+        (warning,) = [w for w in comparison([a], [b], 0.01)["warnings"] if "much longer" in w]
+        assert warning.endswith(passage)
+        assert not any("much longer" in w for w in comparison([a], [b], 1.0)["warnings"])
+    # 2 and 4 windows, but only one and a half times as many words
+    given = comparison([10], [15], 0.01, window=900)
+    assert given["n_windows"] == {"a": 2, "b": 4}
+    for result in (given, comparison([8], [8, 8], 0.01)):
+        assert not any("much longer" in w for w in result["warnings"])
 
 
 def test_compare_texts_paths(tmp_path, seeds):

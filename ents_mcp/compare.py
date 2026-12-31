@@ -81,6 +81,7 @@ ENOUGH_WORDS = ENOUGH_WINDOWS * 200
 LOST_SHARE = 0.1
 # With fewer than 8 in both corpora nothing is significant; the more windows, the more often passages of one text differ
 TEST_WINDOWS = 10
+TEST_WORDS = TEST_WINDOWS * MIN_WINDOW
 # With such lengths passages of one text differ significantly 2-3 times as often as with equal ones
 LENGTH_RATIO = 2
 
@@ -380,7 +381,8 @@ def compare_texts(
             description="Size of a window in words; not set - at most 1000 and such that each "
             "corpus has 10 windows at least and the shortest text splits into two at least, but at "
             "least 100. With fewer than 8 windows in both corpora nothing is significant, and the "
-            "more windows there are, the more often passages of one text differ too",
+            "more windows there are, the more often passages of one text differ too: from "
+            "a much longer text take a passage as long as the shorter one",
             ge=MIN_WINDOW,
             le=10_000,
         ),
@@ -474,17 +476,23 @@ def compare_texts(
                 "medians is undefined, and p_holm takes the windows of one text as independent "
                 "and is too small; the differences may be features of the text, not of the corpus"
             )
-    short, long = sorted(n_windows, key=n_windows.__getitem__)
-    if size and max(n_texts.values()) == 1 and n_windows[long] >= LENGTH_RATIO * n_windows[short]:
+    significant = (table["p_holm"] < SIGNIFICANCE).any()
+    lengths = {label: sum(counts) for label, counts in sizes.items()}
+    short, long = sorted(lengths, key=lengths.__getitem__)
+    if (
+        size
+        and significant
+        and max(n_texts.values()) == 1
+        and lengths[long] >= LENGTH_RATIO * lengths[short]
+    ):
         warnings.append(
-            f"Text {long.upper()} is much longer than text {short.upper()}: with such lengths even "
-            "passages of one text often differ significantly; it is more reliable to compare "
-            f"{short.upper()} with a passage of {long.upper()} of about "
-            f"{plural(n_windows[short] * size, 'word')}"
+            f"Text {long} is much longer than text {short}: with such lengths even passages of one "
+            "text often differ significantly; it is more reliable to compare texts of about the "
+            f"same length, from {TEST_WORDS} words: take a passage of text {long}"
         )
     more = "more text" if size else "more texts"
     in_corpora = f"windows in A: {n_windows['a']}, in B: {n_windows['b']}"
-    if not (table["p_holm"] < SIGNIFICANCE).any():
+    if not significant:
         # With windows the words left out of them are not compared
         n_words = min(n_windows.values()) * size if size else min(map(sum, sizes.values()))
         warnings.append(
@@ -503,7 +511,12 @@ def compare_texts(
             "corpus p_holm is too small, and a feature that differs by chance may come as "
             f"significant. It needs {more}"
         )
-    if size and min(n_windows.values()) < TEST_WINDOWS and (default := auto_window(sizes)) < size:
+    if (
+        size
+        and min(n_windows.values()) < TEST_WINDOWS
+        and lengths[short] >= TEST_WORDS
+        and (default := auto_window(sizes)) < size
+    ):
         warnings.append(
             f"Too few windows for the test: the default window, {plural(default, 'word')}, suits "
             "these texts better"

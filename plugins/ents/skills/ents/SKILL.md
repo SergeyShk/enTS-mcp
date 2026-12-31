@@ -82,7 +82,7 @@ The same reviews are prompts of the server `readability_review`, `officialese_re
 
 ### Comparison of two texts
 
-1. `compare_texts` with `a` = [text A] and `b` = [text B]: the window size is chosen by the length of the texts. If there are fewer than two windows (a text of fewer than 200 words), compare the results of `analyze_text` for both texts with the groups `basic`, `style`, `morph`, `syntax`.
+1. `compare_texts` with `a` = [text A] and `b` = [text B]: the window size is chosen by the length of the texts. If one text is at least twice as long as the other, take a passage of it as long as the shorter one, but of at least 1000 words. If there are fewer than two windows (a text of fewer than 200 words), compare the results of `analyze_text` for both texts with the groups `basic`, `style`, `morph`, `syntax`.
 2. `keyness` with the text A and `reference` = the text B, then with `positive: false`: these are the words more and less frequent in A than in B.
 3. With one text per corpus the differences may be features of the text, not of the author or the genre.
 4. If no difference is significant, say so first and give the features as observations on these texts, not as differences of style. Otherwise describe the differences with `p_holm` below 0.05, the largest absolute Cliff's delta first, and the keywords, with quotations from both texts.

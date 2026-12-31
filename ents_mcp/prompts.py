@@ -217,7 +217,7 @@ def compare_review(text_a: str = "", text_b: str = "") -> str:
     )
     return f"""Compare the two texts by style and vocabulary.
 
-1. Call compare_texts with a = [text A] and b = [text B]: the window size is chosen by the length of the texts. If compare_texts answers that there are fewer than two windows (a text of fewer than 200 words), compare the results of analyze_text for both texts with the groups basic, style, morph and syntax.
+1. Call compare_texts with a = [text A] and b = [text B]: the window size is chosen by the length of the texts. If one text is at least twice as long as the other, take a passage of it as long as the shorter one, but of at least 1000 words. If compare_texts answers that there are fewer than two windows (a text of fewer than 200 words), compare the results of analyze_text for both texts with the groups basic, style, morph and syntax.
 2. Call keyness with the text A and reference = the text B, then with positive = false: these are the words more and less frequent in A than in B.
 3. {READ_WARNINGS} With one text per corpus the differences may be features of the text, not of the author or the genre.
 4. If no difference is significant, say so first and give the features as observations on these texts, not as differences of style. Otherwise describe the differences with p_holm below 0.05, the largest absolute Cliff's delta first, and the keywords, with quotations from both texts.
