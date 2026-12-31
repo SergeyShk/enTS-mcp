@@ -59,7 +59,6 @@ def test_compare_review():
     assert "keyness with the text A and reference = the text B" in message
     assert "fewer than two windows (a text of fewer than 200 words)" in message
     assert message.endswith("Text A:\n\nThe first text.\n\nText B:\n\nThe second text.")
-    assert "suggests a window, call compare_texts once more with this window" in message
 
 
 @pytest.mark.parametrize("prompt", TEXT_PROMPTS)

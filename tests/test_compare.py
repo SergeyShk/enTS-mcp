@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 from typing import get_args
 
@@ -19,6 +20,7 @@ from ents_mcp.compare import (
     compare_texts,
     dictionary_words,
     keyness,
+    smaller_window,
 )
 from ents_mcp.corpus import sentence_words
 from tests.conftest import CAT, TYGER
@@ -276,12 +278,10 @@ def test_compare_texts_equal(seeds):
     few_windows = compare_texts([seeds * 16], [seeds * 16], window=250)
     assert few_words["n_windows"]["a"] >= 20 > few_windows["n_windows"]["a"]
     whole = compare_texts([TYGER] * 25, [TYGER] * 25, whole_texts=True)
-    advice = "more text or window=212 (the largest with 10 windows in each corpus)"
     for less, needed in (
         (few_words, "more text"),
         (few_windows, "more text"),
         (compare_texts([seeds], [seeds]), "more text"),
-        (compare_texts([seeds * 8], [seeds * 8]), advice),
         (whole, "more texts"),
     ):
         expected = (
@@ -348,6 +348,38 @@ def test_compare_texts_whole(seeds):
     assert result["window"] is None
     assert result["n_windows"] == result["n_texts"] == {"a": 2, "b": 2}
     assert any("it needs more texts, and Cliff's delta" in item for item in result["warnings"])
+
+
+@pytest.mark.parametrize(
+    ("sizes", "size", "window"),
+    [({"A": [600] * 4, "B": [5000]}, 300, 200), ({"A": [1000], "B": [5000]}, 500, 100)],
+)
+def test_smaller_window(sizes, size, window):
+    """10 windows in each corpus, the rests of the texts do not add up; the smallest window is 100 words"""
+    assert smaller_window(sizes, size) == window
+
+
+def advised(result):
+    return [int(size) for item in result["warnings"] for size in re.findall(r"window=(\d+)", item)]
+
+
+@pytest.mark.parametrize("p_holm", [0.01, 1.0])
+def test_compare_texts_second_call(seeds, monkeypatch, p_holm):
+    """With few windows the response names a window, significant or not, and the second call with it suggests nothing"""
+    row = dict.fromkeys(COMPARISON_FIELDS.values(), 1.0) | {"p_holm": p_holm}
+    table = pd.DataFrame(row | {"n_texts_A": 1, "n_texts_B": 1}, index=["feature"])
+    monkeypatch.setattr(ents.corpus, "compare_corpora", lambda *args, **kwargs: table)
+    a, b = [seeds * 8], [seeds * 50]
+    first = compare_texts(a, b)
+    assert first["n_windows"]["a"] < 10 < first["n_windows"]["b"]
+    (window,) = advised(first)
+    second = compare_texts(a, b, window=window)
+    assert second["n_windows"]["a"] == 10
+    assert not advised(second)
+    few = compare_texts([seeds * 16], [seeds * 16], window=500)
+    assert 5 <= few["n_windows"]["a"] < 10
+    assert advised(few)
+    assert not advised(compare_texts([seeds], [seeds]))
 
 
 def test_compare_texts_paths(tmp_path, seeds):

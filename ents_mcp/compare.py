@@ -79,7 +79,7 @@ FEW_WINDOWS = 5
 ENOUGH_WINDOWS = 20
 ENOUGH_WORDS = ENOUGH_WINDOWS * 200
 LOST_SHARE = 0.1
-# On fewer windows the test finds next to nothing, on more the passages of one text differ too
+# With fewer than 8 in both corpora nothing is significant; the more windows, the more often passages of one text differ
 TEST_WINDOWS = 10
 
 
@@ -389,9 +389,10 @@ def compare_texts(
         int | None,
         Field(
             description="Size of a window in words; not set - at most 1000 and such that the "
-            "shortest text splits into two windows at least, but at least 100; with fewer than 10 "
-            "windows in a corpus the test finds next to nothing, and in small windows the passages "
-            "of one text differ too",
+            "shortest text splits into two windows at least, but at least 100. Two texts suit "
+            "about 10 windows in each: with fewer than 8 in both nothing is significant, and the more "
+            "windows there are, the more often passages of one text differ too; from a much longer "
+            "text take a passage as long as the shorter one",
             ge=MIN_WINDOW,
             le=10_000,
         ),
@@ -486,8 +487,6 @@ def compare_texts(
                 "and is too small; the differences may be features of the text, not of the corpus"
             )
     more = "more text" if size else "more texts"
-    if size and min(n_windows.values()) < TEST_WINDOWS and (less := smaller_window(sizes, size)):
-        more += f" or window={less} (the largest with {TEST_WINDOWS} windows in each corpus)"
     in_corpora = f"windows in A: {n_windows['a']}, in B: {n_windows['b']}"
     if not (table["p_holm"] < SIGNIFICANCE).any():
         # With windows the words left out of them are not compared
@@ -507,6 +506,11 @@ def compare_texts(
             f"The significance is unreliable, {in_corpora}: with fewer than {FEW_WINDOWS} in a "
             "corpus p_holm is too small, and a feature that differs by chance may come as "
             f"significant. It needs {more}"
+        )
+    if size and min(n_windows.values()) < TEST_WINDOWS and (less := smaller_window(sizes, size)):
+        warnings.append(
+            f"Too few windows for the test: call again with window={less}, the largest with at "
+            f"least {TEST_WINDOWS} windows in each corpus"
         )
     scale = table[["mean_A", "mean_B"]].abs().max(axis=1)
     # The order of enTS - the significant first, by absolute delta within; with equal delta - medians
