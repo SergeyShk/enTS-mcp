@@ -79,6 +79,8 @@ FEW_WINDOWS = 5
 ENOUGH_WINDOWS = 20
 ENOUGH_WORDS = ENOUGH_WINDOWS * 200
 LOST_SHARE = 0.1
+# On fewer windows the test finds next to nothing, on more the passages of one text differ too
+TEST_WINDOWS = 10
 
 
 def keyness(
@@ -333,6 +335,29 @@ def coverage_warnings(
     return warnings
 
 
+def smaller_window(sizes: dict[str, list[int]], size: int) -> int | None:
+    """
+    Largest window below the given one with enough windows for the test in each corpus
+
+    Arguments:
+        sizes (dict[str, list[int]]): Corpus - the number of words of every text
+        size (int): Size of a window in words
+
+    Returns:
+        int|None: Size of a window; None - there are too few windows even with the smallest one
+
+    Example:
+        >>> smaller_window({"A": [1743], "B": [900, 1500]}, 871)
+        174
+        >>> smaller_window({"A": [900], "B": [5000]}, 450) is None
+        True
+    """
+    for window in range(size - 1, MIN_WINDOW - 1, -1):
+        if all(sum(n // window for n in counts) >= TEST_WINDOWS for counts in sizes.values()):
+            return window
+    return None
+
+
 def compare_texts(
     a: Annotated[
         tuple[str, ...],
@@ -364,7 +389,9 @@ def compare_texts(
         int | None,
         Field(
             description="Size of a window in words; not set - at most 1000 and such that the "
-            "shortest text splits into two windows at least, but at least 100",
+            "shortest text splits into two windows at least, but at least 100; with fewer than 10 "
+            "windows in a corpus the test finds next to nothing, and in small windows the passages "
+            "of one text differ too",
             ge=MIN_WINDOW,
             le=10_000,
         ),
@@ -458,14 +485,13 @@ def compare_texts(
                 "medians is undefined, and p_holm takes the windows of one text as independent "
                 "and is too small; the differences may be features of the text, not of the corpus"
             )
-    more = {None: "more texts", MIN_WINDOW: "more text"}.get(size, "more text or a smaller window")
+    more = "more text" if size else "more texts"
+    if size and min(n_windows.values()) < TEST_WINDOWS and (less := smaller_window(sizes, size)):
+        more += f" or window={less} (the largest with {TEST_WINDOWS} windows in each corpus)"
     in_corpora = f"windows in A: {n_windows['a']}, in B: {n_windows['b']}"
     if not (table["p_holm"] < SIGNIFICANCE).any():
         # With windows the words left out of them are not compared
         n_words = min(n_windows.values()) * size if size else min(map(sum, sizes.values()))
-        # A smaller window adds windows, not words
-        if size and min(n_windows.values()) >= ENOUGH_WINDOWS:
-            more = "more text"
         warnings.append(
             f"No difference is significant after Holm's correction (p_holm < {SIGNIFICANCE}): "
             f"{in_corpora}. "

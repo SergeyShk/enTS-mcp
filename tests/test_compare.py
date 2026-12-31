@@ -276,10 +276,12 @@ def test_compare_texts_equal(seeds):
     few_windows = compare_texts([seeds * 16], [seeds * 16], window=250)
     assert few_words["n_windows"]["a"] >= 20 > few_windows["n_windows"]["a"]
     whole = compare_texts([TYGER] * 25, [TYGER] * 25, whole_texts=True)
+    advice = "more text or window=212 (the largest with 10 windows in each corpus)"
     for less, needed in (
         (few_words, "more text"),
-        (few_windows, "more text or a smaller window"),
-        (compare_texts([seeds * 8], [seeds * 8]), "more text or a smaller window"),
+        (few_windows, "more text"),
+        (compare_texts([seeds], [seeds]), "more text"),
+        (compare_texts([seeds * 8], [seeds * 8]), advice),
         (whole, "more texts"),
     ):
         expected = (
