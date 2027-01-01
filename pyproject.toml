@@ -41,7 +41,7 @@ classifiers = [
 ]
 dependencies = [
     # caio 1.0 (aiofile via fastmcp) has no wheels for Windows ARM64 and glibc < 2.34
-    "caio<1",
+    "caio<2",
     "enmorph>=0.1.1,<0.2",
     "fastmcp>=4,<5",
     "platformdirs>=4",
